@@ -39,10 +39,17 @@ const ANIM_SHOOT := {
 	Vector2i.LEFT: &"Bow_Attack_Left",
 	Vector2i.RIGHT: &"Bow_Attack_Right",
 }
+const ANIM_DEATH := {
+	Vector2i.DOWN: &"death_jacobo3 Down_right",
+	Vector2i.UP: &"death_jacobo3 Up_right",
+	Vector2i.LEFT: &"death_jacobo3 Left_right",
+	Vector2i.RIGHT: &"death_jacobo3 Right_right",
+}
 
 @export var attack_scale_mult := 1.34
 @export var attack_offset := Vector2.ZERO
 @export var bow_scale_mult := 1.12
+@export var death_scale_mult := 0.86
 
 @onready var sprite: AnimatedSprite2D = _find_animated_sprite()
 @onready var sword_hitbox: Area2D = $SwordHitbox
@@ -302,7 +309,18 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 func _die() -> void:
 	state = State.DEAD
 	velocity = Vector2.ZERO
-	sprite.modulate = Color(1.0, 0.4, 0.4)
+	invuln = 0.0
+	knock_time = 0.0
+	sprite.modulate = Color.WHITE
+	_update_back_gear()
+	var death_anim: StringName = ANIM_DEATH.get(facing, &"death_jacobo3 Down_right")
+	if sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation(death_anim):
+		sprite.sprite_frames.set_animation_loop(death_anim, false)
+		sprite.scale = _base_sprite_scale * death_scale_mult
+		sprite.offset = _base_sprite_offset
+		sprite.stop()
+		sprite.frame = 0
+		sprite.play(death_anim)
 	died.emit()
 
 
@@ -345,6 +363,9 @@ func _find_animated_sprite() -> AnimatedSprite2D:
 func _update_sprite() -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
+	if state == State.DEAD:
+		_update_back_gear()
+		return
 	var is_attacking := state == State.ATTACK
 	var is_shooting := state == State.SHOOT
 	var scale_mult := attack_scale_mult if is_attacking else (bow_scale_mult if is_shooting else 1.0)
@@ -368,7 +389,7 @@ func _update_sprite() -> void:
 func _update_back_gear() -> void:
 	var bob := sin(walk_clock * 14.0) * 1.0 if velocity.length() > 1.0 else 0.0
 	if back_sword != null:
-		back_sword.visible = Game.has_item("sword") and state != State.ATTACK
+		back_sword.visible = Game.has_item("sword") and state != State.ATTACK and state != State.DEAD
 		if back_sword.visible:
 			back_sword.modulate = sprite.modulate
 			match facing:
@@ -394,7 +415,7 @@ func _update_back_gear() -> void:
 					back_sword.flip_h = false
 
 	if back_bow != null:
-		back_bow.visible = Game.has_item("bow") and state != State.SHOOT
+		back_bow.visible = Game.has_item("bow") and state != State.SHOOT and state != State.DEAD
 		if back_bow.visible:
 			back_bow.modulate = sprite.modulate
 			match facing:

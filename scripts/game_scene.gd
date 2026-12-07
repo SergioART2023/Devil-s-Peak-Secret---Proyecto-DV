@@ -107,8 +107,12 @@ func _fall_sequence() -> void:
 
 
 func _on_player_died() -> void:
-	game_over = true
+	transitioning = true
 	hud.show_game_over(true)
+	await get_tree().create_timer(0.95).timeout
+	if player.state == Player.State.DEAD:
+		game_over = true
+	transitioning = false
 
 
 func _unhandled_input(event: InputEvent) -> void:

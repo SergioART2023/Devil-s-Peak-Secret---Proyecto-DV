@@ -27,11 +27,13 @@ var items: ItemsRow
 var fade: ColorRect
 var msg_label: Label
 var title_label: Label
+var death_tint: ColorRect
 var over_panel: Control
 var help_button: Button
 var help_panel: PanelContainer
 var _msg_tween: Tween
 var _title_tween: Tween
+var _over_tween: Tween
 
 
 class HeartsRow extends Control:
@@ -183,8 +185,15 @@ func _make_label(pos: Vector2, font_size: int) -> Label:
 
 
 func _build_game_over() -> void:
+	death_tint = ColorRect.new()
+	death_tint.color = Color(0.55, 0.04, 0.04, 0.0)
+	death_tint.size = Vector2(VIEW_W, VIEW_H)
+	death_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	death_tint.visible = false
+	add_child(death_tint)
+
 	var background := ColorRect.new()
-	background.color = Color.BLACK
+	background.color = Color(0.16, 0.02, 0.02, 1.0)
 	background.size = Vector2(VIEW_W, VIEW_H)
 	over_panel = background
 	over_panel.visible = false
@@ -237,10 +246,26 @@ func show_room_title(text: String) -> void:
 
 
 func show_game_over(visible_flag: bool) -> void:
-	over_panel.visible = visible_flag
+	if _over_tween:
+		_over_tween.kill()
 	help_button.visible = not visible_flag
 	if visible_flag:
 		close_help()
+		death_tint.color = Color(0.58, 0.05, 0.05, 0.0)
+		death_tint.visible = true
+		over_panel.modulate = Color(1.0, 0.28, 0.24, 0.0)
+		over_panel.visible = true
+		_over_tween = create_tween()
+		# Mientras Jacobo se convierte en huesos, la escena se tine suavemente de rojo
+		_over_tween.tween_property(death_tint, "color:a", 0.5, 0.9).set_trans(Tween.TRANS_SINE)
+		# Luego la pantalla de muerte entra lentamente desde un tono rojizo hasta su color final
+		_over_tween.tween_property(over_panel, "modulate", Color(1.0, 0.45, 0.40, 1.0), 1.35).set_trans(Tween.TRANS_SINE)
+		_over_tween.tween_property(over_panel, "modulate", Color(1.0, 0.92, 0.90, 1.0), 0.9).set_trans(Tween.TRANS_SINE)
+	else:
+		death_tint.visible = false
+		death_tint.color.a = 0.0
+		over_panel.visible = false
+		over_panel.modulate = Color.WHITE
 
 
 func set_fade(alpha: float) -> void:
