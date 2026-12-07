@@ -42,7 +42,7 @@ const ANIM_SHOOT := {
 
 @export var attack_scale_mult := 1.34
 @export var attack_offset := Vector2.ZERO
-@export var bow_scale_mult := 1.0
+@export var bow_scale_mult := 1.12
 
 @onready var sprite: AnimatedSprite2D = _find_animated_sprite()
 @onready var sword_hitbox: Area2D = $SwordHitbox
@@ -69,6 +69,7 @@ var _base_sprite_offset := Vector2.ZERO
 func _ready() -> void:
 	sword_shape.disabled = true
 	sword_hitbox.body_entered.connect(_on_sword_body_entered)
+	sword_hitbox.area_entered.connect(_on_sword_area_entered)
 	if sprite != null:
 		_base_sprite_scale = sprite.scale
 		_base_sprite_offset = sprite.offset
@@ -249,6 +250,13 @@ func _on_sword_body_entered(body: Node) -> void:
 	if body is Enemy and not _sword_hit.has(body.get_instance_id()):
 		_sword_hit[body.get_instance_id()] = true
 		body.take_damage(1, global_position)
+
+
+func _on_sword_area_entered(area: Area2D) -> void:
+	var enemy := area.get_parent() as Enemy
+	if enemy != null and not _sword_hit.has(enemy.get_instance_id()):
+		_sword_hit[enemy.get_instance_id()] = true
+		enemy.take_damage(1, global_position)
 
 
 func _shoot() -> void:

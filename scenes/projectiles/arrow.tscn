@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/projectiles/arrow.png" id="2_tex"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
-size = Vector2(16, 8)
+size = Vector2(18, 12)
 
 [node name="Arrow" type="Area2D"]
 collision_layer = 0

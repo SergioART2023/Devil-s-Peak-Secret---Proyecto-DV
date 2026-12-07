@@ -7,19 +7,23 @@ signal died(enemy: Enemy)
 
 @export var max_hp := 2
 @export var contact_damage := 1
+@export var immune_to_lava := false
 
 var hp := 2
 var player: Player
 var knock := Vector2.ZERO
 var knock_time := 0.0
 var dead := false
+var _room: Room
+var _lava_cd := 0.0
 
-@onready var sprite: Sprite2D = $Sprite2D
+@onready var sprite: Node2D = $Sprite2D
 
 
 func _ready() -> void:
 	hp = max_hp
 	add_to_group("enemy")
+	_room = _find_room()
 
 
 func setup(p: Player) -> void:
@@ -29,13 +33,45 @@ func setup(p: Player) -> void:
 func _physics_process(delta: float) -> void:
 	if dead:
 		return
+	_lava_cd = maxf(_lava_cd - delta, 0.0)
 	if knock_time > 0.0:
 		knock_time -= delta
 		velocity = knock
 	else:
 		_ai(delta)
 	move_and_slide()
+	_check_lava()
 	_contact_check()
+
+
+func _check_lava() -> void:
+	if immune_to_lava or _lava_cd > 0.0 or _room == null or dead:
+		return
+	var foot := global_position + Vector2(0.0, 6.0)
+	var cell := _room.pos_to_cell(foot)
+	if _room.is_lava(cell):
+		_lava_cd = 0.75
+		# Rebota hacia una casilla segura cercana (no hacia mas lava)
+		var escape_dir := Vector2.ZERO
+		var neighbors: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+		for n in neighbors:
+			if _room.is_cell_walkable(cell + n):
+				escape_dir = Vector2(n)
+				break
+		if escape_dir == Vector2.ZERO:
+			escape_dir = -velocity.normalized()
+		if escape_dir.length_squared() < 0.01:
+			escape_dir = Vector2.UP
+		take_damage(1, global_position - escape_dir * 16.0)
+
+
+func _find_room() -> Room:
+	var n: Node = get_parent()
+	while n != null:
+		if n is Room:
+			return n
+		n = n.get_parent()
+	return null
 
 
 func _ai(_delta: float) -> void:
@@ -64,6 +100,10 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 func _die() -> void:
 	dead = true
 	set_deferred("collision_layer", 0)
+	var hb := get_node_or_null("Hurtbox") as Area2D
+	if hb != null:
+		hb.set_deferred("collision_layer", 0)
+		hb.set_deferred("monitorable", false)
 	died.emit(self)
 	await _death_animation()
 	queue_free()

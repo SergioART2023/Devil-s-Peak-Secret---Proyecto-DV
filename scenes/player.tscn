@@ -11,6 +11,9 @@ size = Vector2(16, 11)
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_sword"]
 size = Vector2(32, 32)
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
+size = Vector2(18, 28)
+
 [node name="Player" type="CharacterBody2D" unique_id=1018575903 groups=["player"]]
 collision_layer = 2
 motion_mode = 1
@@ -45,3 +48,11 @@ collision_mask = 4
 [node name="CollisionShape2D" type="CollisionShape2D" parent="SwordHitbox" unique_id=1792180824]
 shape = SubResource("RectangleShape2D_sword")
 disabled = true
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 2
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, 1)
+shape = SubResource("RectangleShape2D_hurtbox")
