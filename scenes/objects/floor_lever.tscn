@@ -1,0 +1,62 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/floor_lever.gd" id="1_lever"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/floor_lever.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
+size = Vector2(22, 16)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_interact"]
+radius = 28.0
+
+[sub_resource type="Gradient" id="Gradient_lever"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_lever"]
+gradient = SubResource("Gradient_lever")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[node name="FloorLever" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_lever")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -4)
+texture = ExtResource("2_tex")
+hframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 4)
+shape = SubResource("RectangleShape2D_base")
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("CircleShape2D_interact")
+
+[node name="PromptLabel" type="Label" parent="."]
+visible = false
+offset_left = -20.0
+offset_top = -34.0
+offset_right = 20.0
+offset_bottom = -16.0
+theme_override_colors/font_color = Color(1, 0.95, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "[E]"
+horizontal_alignment = 1
+
+[node name="LeverLight" type="PointLight2D" parent="."]
+position = Vector2(0, -4)
+color = Color(1, 0.68, 0.25, 1)
+energy = 1.0
+texture = SubResource("GradientTexture2D_lever")
+texture_scale = 1.1

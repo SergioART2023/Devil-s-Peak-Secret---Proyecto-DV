@@ -4,6 +4,19 @@
 [ext_resource type="SpriteFrames" uid="uid://dt0cdu31k2q82" path="res://autosprite_imported/Jacobo/Jacobo_frames.tres" id="2_qhqgy"]
 [ext_resource type="Texture2D" path="res://assets/sprites/items/sword_equipped.png" id="3_sword"]
 [ext_resource type="Texture2D" path="res://assets/sprites/items/Bow-spritesheet.png" id="4_bow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/hand_torch.png" id="5_torch"]
+[ext_resource type="PackedScene" path="res://scenes/objects/fire_particles.tscn" id="6_fire"]
+
+[sub_resource type="Gradient" id="Gradient_ptorch"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ptorch"]
+gradient = SubResource("Gradient_ptorch")
+width = 160
+height = 160
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(16, 11)
@@ -36,6 +49,26 @@ scale = Vector2(0.095, 0.095)
 texture = ExtResource("4_bow")
 region_enabled = true
 region_rect = Rect2(60, 16, 116, 224)
+
+[node name="HandTorch" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(9, 2)
+scale = Vector2(0.85, 0.85)
+texture = ExtResource("5_torch")
+
+[node name="FireParticles" parent="HandTorch" instance=ExtResource("6_fire")]
+position = Vector2(0, -8)
+emitting = false
+amount = 7
+emission_rect_extents = Vector2(2, 1)
+scale_amount_max = 1.8
+
+[node name="TorchLight" type="PointLight2D" parent="HandTorch"]
+position = Vector2(0, -6)
+color = Color(1, 0.58, 0.22, 1)
+energy = 1.35
+texture = SubResource("GradientTexture2D_ptorch")
+texture_scale = 2.1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=4976945]
 position = Vector2(0, 7.5)

@@ -2,6 +2,11 @@ class_name Block
 extends StaticBody2D
 ## Bloque de piedra que se empuja o se hala sobre la rejilla. Al caer en lava la tapa.
 
+const ELEM_TEX := preload("res://assets/sprites/tiles/elemental_blocks.png")
+const ELEM_INDEX := {"fire": 0, "earth": 1, "water": 2}
+
+@export var rune_color := ""
+
 var room: Room
 var cell := Vector2i.ZERO
 var busy := false
@@ -11,6 +16,9 @@ var is_lit := false
 
 
 func _ready() -> void:
+	if rune_color != "" and ELEM_INDEX.has(rune_color) and sprite != null:
+		sprite.texture = ELEM_TEX
+		sprite.hframes = 6
 	_apply_lit()
 
 
@@ -23,7 +31,11 @@ func set_lit(value: bool) -> void:
 
 
 func _apply_lit() -> void:
-	if sprite != null:
+	if sprite == null:
+		return
+	if rune_color != "" and ELEM_INDEX.has(rune_color):
+		sprite.frame = int(ELEM_INDEX[rune_color]) * 2 + (1 if is_lit else 0)
+	else:
 		sprite.frame = 1 if is_lit else 0
 
 

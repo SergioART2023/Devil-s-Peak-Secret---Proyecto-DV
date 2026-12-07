@@ -56,8 +56,12 @@ const ANIM_DEATH := {
 @onready var sword_shape: CollisionShape2D = $SwordHitbox/CollisionShape2D
 @onready var back_sword: Sprite2D = get_node_or_null("BackSword")
 @onready var back_bow: Sprite2D = get_node_or_null("BackBow")
+@onready var hand_torch: Sprite2D = get_node_or_null("HandTorch")
+@onready var hand_torch_fx: CPUParticles2D = get_node_or_null("HandTorch/FireParticles")
 
 var room: Room
+var has_torch := false
+var near_torch_stand := false
 var facing := Vector2i.DOWN
 var state: State = State.NORMAL
 var invuln := 0.0
@@ -90,6 +94,17 @@ func reset_for_room() -> void:
 	push_time = 0.0
 	sprite.modulate = Color.WHITE
 	invuln = 0.5
+	near_torch_stand = false
+	set_torch(false)
+
+
+func set_torch(value: bool) -> void:
+	has_torch = value
+	if hand_torch != null:
+		hand_torch.visible = has_torch
+	if hand_torch_fx != null:
+		hand_torch_fx.emitting = has_torch
+	_update_back_gear()
 
 
 func _physics_process(delta: float) -> void:
@@ -439,3 +454,28 @@ func _update_back_gear() -> void:
 					back_bow.position = Vector2(-5.0, 0.0 + bob)
 					back_bow.rotation_degrees = -12.0
 					back_bow.flip_h = true
+
+	if hand_torch != null:
+		var show_torch := has_torch and state != State.DEAD and state != State.ATTACK and state != State.SHOOT
+		hand_torch.visible = show_torch
+		if hand_torch_fx != null:
+			hand_torch_fx.emitting = show_torch
+		if show_torch:
+			hand_torch.modulate = sprite.modulate
+			match facing:
+				Vector2i.DOWN:
+					hand_torch.z_index = 1
+					hand_torch.position = Vector2(9.0, 2.0 + bob)
+					hand_torch.rotation_degrees = 14.0
+				Vector2i.UP:
+					hand_torch.z_index = -1
+					hand_torch.position = Vector2(9.0, -1.0 + bob)
+					hand_torch.rotation_degrees = 10.0
+				Vector2i.RIGHT:
+					hand_torch.z_index = 1
+					hand_torch.position = Vector2(9.0, 2.0 + bob)
+					hand_torch.rotation_degrees = 20.0
+				Vector2i.LEFT:
+					hand_torch.z_index = 1
+					hand_torch.position = Vector2(-9.0, 2.0 + bob)
+					hand_torch.rotation_degrees = -20.0

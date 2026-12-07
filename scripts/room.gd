@@ -22,8 +22,13 @@ const TEX_WALL_TOP := preload("res://assets/sprites/tiles/wall_top.png")
 const TEX_WALL_FACE := preload("res://assets/sprites/tiles/wall_face.png")
 const TEX_LAVA := preload("res://assets/sprites/tiles/lava.png")
 const TEX_PLATE := preload("res://assets/sprites/tiles/pressure_plate.png")
+const TEX_ELEM_PLATES := preload("res://assets/sprites/tiles/elemental_plates.png")
+const TEX_HAND_TORCH := preload("res://assets/sprites/items/hand_torch.png")
+const FIRE_PARTICLES_SCENE := preload("res://scenes/objects/fire_particles.tscn")
 const TEX_PEDESTAL := preload("res://assets/sprites/tiles/pedestal.png")
 const TEX_ALTAR := preload("res://assets/sprites/tiles/altar.png")
+const ELEM_INDEX := {"fire": 0, "earth": 1, "water": 2}
+const ELEM_NAMES := {"fire": "Fuego", "earth": "Tierra", "water": "Agua"}
 
 enum State { IDLE, WAITING, COMBAT, DONE }
 
@@ -35,14 +40,23 @@ var data: Dictionary = {}
 var grid: Array = []                 # grid[y][x] -> caracter de la casilla
 var state: State = State.IDLE
 var puzzle_done := false
+var puzzle_solved_frame := -1
 var entry_pos := Vector2.ZERO
 var enemies_alive := 0
 
 var doors: Dictionary = {}           # clave de salida ("1","2") -> Array[Door]
 var gates: Array = []
+var toggle_gates: Array = []         # compuertas controladas por palancas (toggle_mode)
+var levers: Array = []
 var blocks: Array = []
 var plates: Array = []               # Vector2i
+var plate_colors: Dictionary = {}    # Vector2i -> "" | "fire" | "earth" | "water"
 var plates_pressed: Dictionary = {}
+var seal_orbs: Dictionary = {}       # "fire"/"earth"/"water" -> Sprite2D
+var totems: Array = []               # Array de RuneTotem
+var totem_conduits: Array = []       # {"a": RuneTotem, "b": RuneTotem, "line": Line2D}
+var totem_orbs: Array = []           # Orbes de progreso frente a la compuerta
+var _requires_torch := false
 var switches: Array = []
 var enemy_spawns: Array = []         # {"cell": Vector2i, "kind": String}
 var spawns: Dictionary = {}
@@ -53,6 +67,7 @@ var lava_frame := 0
 var _lava_timer := 0.0
 var _has_lava := false
 var _unlock_announced := false
+var _wrong_plate_warned := false
 var _is_manual := false
 var plate_sprites: Dictionary = {}
 
@@ -185,11 +200,17 @@ func _setup_manual_scene() -> void:
 			if marker is Node2D and marker.position != Vector2.ZERO:
 				spawns[String(marker.name)] = marker.position
 
-	# Puertas, compuertas e interruptores
+	# Puertas, compuertas, palancas e interruptores
 	for child in structures.get_children():
 		if child is Door:
 			var c := pos_to_cell(child.position)
-			if child.kind == "gate":
+			if child.toggle_mode != "":
+				toggle_gates.append(child)
+				var start_open: bool = (child.toggle_mode == "lever_off")
+				child.set_open(start_open, false)
+				if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
+					grid[c.y][c.x] = "." if start_open else "g"
+			elif child.kind == "gate":
 				gates.append(child)
 				if not solved and c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
 					grid[c.y][c.x] = "g"
@@ -210,9 +231,48 @@ func _setup_manual_scene() -> void:
 							grid[cy][cx] = door_key
 				elif c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
 					grid[c.y][c.x] = door_key
+		elif child is FloorLever:
+			levers.append(child)
+			child.toggled.connect(_on_lever_toggled.bind(child))
+			var lc := pos_to_cell(child.position)
+			if lc.x >= 0 and lc.y >= 0 and lc.x < COLS and lc.y < ROWS:
+				grid[lc.y][lc.x] = "#"
+		elif child is TorchStand:
+			_requires_torch = true
+			var tc := pos_to_cell(child.position)
+			if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS:
+				grid[tc.y][tc.x] = "#"
 		elif child is ArrowSwitch:
 			child.active = solved
 			switches.append(child)
+
+	# Orbes de sellos frente a la compuerta (elementales o de totems)
+	if has_node("SealOrbs"):
+		for orb in $SealOrbs.get_children():
+			if orb is Sprite2D:
+				var elem := _detect_element(String(orb.name))
+				if elem != "":
+					seal_orbs[elem] = orb
+					_set_seal_orb(elem, solved)
+				else:
+					totem_orbs.append(orb)
+
+	# Totems vinculados (puzle de engranajes / luces)
+	var totems_node := entities.get_node_or_null("Totems")
+	if totems_node != null:
+		for child in totems_node.get_children():
+			if child is RuneTotem:
+				var t := child as RuneTotem
+				totems.append(t)
+				t.interacted.connect(_on_totem_interacted)
+				if solved:
+					t.set_lit(true, false)
+					t.locked = true
+				var tc := pos_to_cell(t.position)
+				if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS:
+					grid[tc.y][tc.x] = "#"
+		_build_totem_conduits()
+		_update_totem_visuals()
 
 	# Placas de presion (se dibuja el sprite encima del TileMapLayer)
 	if has_node("Plates"):
@@ -221,28 +281,45 @@ func _setup_manual_scene() -> void:
 				var c := pos_to_cell(marker.position)
 				if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
 					plates.append(c)
+					var elem := _detect_element(String(marker.name))
+					plate_colors[c] = elem
 					grid[c.y][c.x] = "T"
 					var spr := Sprite2D.new()
-					spr.texture = TEX_PLATE
-					spr.modulate = Color(0.75, 0.9, 0.75) if solved else Color.WHITE
+					if elem != "" and ELEM_INDEX.has(elem):
+						spr.texture = TEX_ELEM_PLATES
+						spr.hframes = 6
+						spr.frame = int(ELEM_INDEX[elem]) * 2 + (1 if solved else 0)
+					else:
+						spr.texture = TEX_PLATE
+						spr.modulate = Color(0.75, 0.9, 0.75) if solved else Color.WHITE
 					spr.position = cell_to_pos(c)
 					structures.add_child(spr)
 					plate_sprites[c] = spr
 					if solved:
 						plates_pressed[c] = true
 
-	# Obstaculos manuales (pilares, braseros, rocas): bloquear tambien sus casillas en la rejilla
+	# Obstaculos manuales (pilares, braseros, rocas, muros): bloquear todas sus casillas en la rejilla
 	var obs_node := get_node_or_null("Obstacles")
 	if obs_node == null:
 		obs_node = entities.get_node_or_null("Obstacles")
 	if obs_node != null:
 		for obs in obs_node.get_children():
 			if obs is StaticBody2D:
-				var c := pos_to_cell(obs.position)
-				if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
-					grid[c.y][c.x] = "#"
+				var ocs: CollisionShape2D = obs.get_node_or_null("CollisionShape2D") as CollisionShape2D
+				if ocs != null and ocs.shape is RectangleShape2D:
+					var half: Vector2 = (ocs.shape as RectangleShape2D).size * 0.5 * obs.scale.abs() - Vector2(2.0, 2.0)
+					var center: Vector2 = obs.position + ocs.position * obs.scale
+					var c_min := pos_to_cell(center - half)
+					var c_max := pos_to_cell(center + half)
+					for cy in range(maxi(c_min.y, 0), mini(c_max.y, ROWS - 1) + 1):
+						for cx in range(maxi(c_min.x, 0), mini(c_max.x, COLS - 1) + 1):
+							grid[cy][cx] = "#"
+				else:
+					var c := pos_to_cell(obs.position)
+					if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
+						grid[c.y][c.x] = "#"
 
-	# Bloques y objetos en Entities (si ya estaba resuelta, aparecen encima de las placas o hundidos en la lava)
+	# Bloques y objetos en Entities (si ya estaba resuelta, aparecen encima de sus placas o hundidos)
 	var fill_list: Array = data.get("fill_on_solved", [])
 	var block_idx := 0
 	var fill_idx := 0
@@ -250,7 +327,13 @@ func _setup_manual_scene() -> void:
 		if child is Block:
 			var target_cell: Vector2i = pos_to_cell(child.position)
 			var on_plate := false
-			if solved and block_idx < plates.size():
+			if solved and child.rune_color != "":
+				for p in plates:
+					if plate_colors.get(p, "") == child.rune_color:
+						target_cell = p
+						on_plate = true
+						break
+			elif solved and block_idx < plates.size():
 				target_cell = plates[block_idx]
 				on_plate = true
 			elif solved and fill_idx < fill_list.size():
@@ -464,6 +547,7 @@ func _on_item_collected(_item_id: String) -> void:
 
 func _solve_puzzle() -> void:
 	puzzle_done = true
+	puzzle_solved_frame = Engine.get_physics_frames()
 	Game.solved_rooms[room_id] = true
 	for g in gates:
 		g.set_open(true)
@@ -542,19 +626,38 @@ func _physics_process(_delta: float) -> void:
 func _check_puzzle() -> void:
 	var all_ok := true
 	var changed := false
+	var active_count := 0
 	for p in plates:
+		var req_elem: String = plate_colors.get(p, "")
 		var b := block_at(p)
-		var pressed := b != null and not b.busy
+		var has_block := b != null and not b.busy
+		var pressed := has_block and (req_elem == "" or b.rune_color == req_elem)
+		if has_block and not pressed and not _wrong_plate_warned:
+			_wrong_plate_warned = true
+			Game.show_message("Cada bloque elemental debe ir en la placa de su mismo color y símbolo.")
+		if pressed:
+			active_count += 1
 		if plates_pressed.get(p, false) != pressed:
 			plates_pressed[p] = pressed
 			if plate_sprites.has(p) and is_instance_valid(plate_sprites[p]):
-				plate_sprites[p].modulate = Color(0.75, 0.9, 0.75) if pressed else Color.WHITE
+				var pspr: Sprite2D = plate_sprites[p]
+				if req_elem != "" and ELEM_INDEX.has(req_elem):
+					pspr.frame = int(ELEM_INDEX[req_elem]) * 2 + (1 if pressed else 0)
+					_set_seal_orb(req_elem, pressed)
+					if pressed and active_count < plates.size():
+						var ename: String = ELEM_NAMES.get(req_elem, req_elem)
+						Game.show_message("¡Sello de %s activado!" % ename, 2.0)
+				else:
+					pspr.modulate = Color(0.75, 0.9, 0.75) if pressed else Color.WHITE
 			changed = true
 		if not pressed:
 			all_ok = false
-	for b in blocks:
-		if is_instance_valid(b):
-			b.set_lit(not b.busy and b.cell in plates)
+	for item in blocks:
+		var b := item as Block
+		if b != null and is_instance_valid(b):
+			var pcol: String = plate_colors.get(b.cell, "")
+			var on_valid_plate: bool = not b.busy and b.cell in plates and (pcol == "" or pcol == b.rune_color)
+			b.set_lit(on_valid_plate)
 	for s in switches:
 		if not s.active:
 			all_ok = false
@@ -564,6 +667,217 @@ func _check_puzzle() -> void:
 		_solve_puzzle()
 	elif not all_ok and puzzle_done:
 		_unsolve_puzzle()
+
+
+func _detect_element(node_name: String) -> String:
+	var low := node_name.to_lower()
+	if low.contains("fire") or low.contains("fuego"):
+		return "fire"
+	if low.contains("earth") or low.contains("tierra"):
+		return "earth"
+	if low.contains("water") or low.contains("agua"):
+		return "water"
+	return ""
+
+
+func _set_seal_orb(elem: String, lit: bool) -> void:
+	if not seal_orbs.has(elem):
+		return
+	var orb: Sprite2D = seal_orbs[elem]
+	if not is_instance_valid(orb):
+		return
+	orb.frame = (int(ELEM_INDEX[elem]) + 1) if lit else 0
+	var ol := orb.get_node_or_null("PointLight2D") as PointLight2D
+	if ol != null:
+		ol.visible = lit
+
+
+func _on_lever_toggled(is_on: bool, lever: FloorLever) -> void:
+	# Evitar atrapar a Jacobo o a un bloque dentro de una compuerta que va a subir
+	for item in toggle_gates:
+		var g := item as Door
+		if g == null:
+			continue
+		var will_open: bool = is_on if g.toggle_mode == "lever_on" else not is_on
+		if not will_open:
+			var gc := pos_to_cell(g.position)
+			if block_at(gc) != null or (player != null and pos_to_cell(player.global_position) == gc):
+				lever.set_state(not is_on)
+				Game.show_message("¡Despeja la reja antes de accionar la palanca!", 2.0)
+				return
+	for item in toggle_gates:
+		var g := item as Door
+		if g == null:
+			continue
+		var will_open: bool = is_on if g.toggle_mode == "lever_on" else not is_on
+		g.set_open(will_open)
+		var gc := pos_to_cell(g.position)
+		if gc.x >= 0 and gc.y >= 0 and gc.x < COLS and gc.y < ROWS:
+			grid[gc.y][gc.x] = "." if will_open else "g"
+	if is_on:
+		Game.show_message("Palanca activada: cámara oeste abierta, paso sureste cerrado.", 2.4)
+	else:
+		Game.show_message("Palanca desactivada: paso sureste abierto, cámara oeste cerrada.", 2.4)
+
+
+func _build_totem_conduits() -> void:
+	if totems.is_empty():
+		return
+	var holder := get_node_or_null("FloorDecor") as Node2D
+	if holder == null:
+		holder = Node2D.new()
+		holder.name = "TotemConduits"
+		holder.z_index = -2
+		add_child(holder)
+	var seen: Dictionary = {}
+	for item in totems:
+		var a := item as RuneTotem
+		if a == null:
+			continue
+		for np in a.linked_totems:
+			var b := a.get_node_or_null(np) as RuneTotem
+			if b == null or b == a:
+				continue
+			var id_a := a.get_instance_id()
+			var id_b := b.get_instance_id()
+			var pair_key := "%d_%d" % [mini(id_a, id_b), maxi(id_a, id_b)]
+			if seen.has(pair_key):
+				continue
+			seen[pair_key] = true
+
+			# Surco de piedra tallada en el suelo
+			var groove := Line2D.new()
+			groove.width = 10.0
+			groove.default_color = Color(0.14, 0.09, 0.08, 0.85)
+			groove.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			groove.end_cap_mode = Line2D.LINE_CAP_ROUND
+			groove.points = PackedVector2Array([a.position, b.position])
+			holder.add_child(groove)
+
+			# Linea de energia rúnica interior
+			var glow := Line2D.new()
+			glow.width = 4.0
+			glow.default_color = Color(0.32, 0.21, 0.18, 0.8)
+			glow.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			glow.end_cap_mode = Line2D.LINE_CAP_ROUND
+			glow.points = PackedVector2Array([a.position, b.position])
+			holder.add_child(glow)
+
+			totem_conduits.append({"a": a, "b": b, "line": glow})
+
+
+func _on_totem_interacted(totem: RuneTotem) -> void:
+	if puzzle_done or totem.locked:
+		return
+	if _requires_torch and player != null and not player.has_torch:
+		Game.show_message("Necesitas la antorcha encendida para activar los tótems.", 2.4)
+		return
+	var affected: Array[RuneTotem] = [totem]
+	for np in totem.linked_totems:
+		var other := totem.get_node_or_null(np) as RuneTotem
+		if other != null and not (other in affected):
+			affected.append(other)
+	for t in affected:
+		t.set_lit(not t.is_lit, true)
+
+	# Pulso brillante en los canales conectados al totem pulsado
+	for c_dict in totem_conduits:
+		var ta := c_dict["a"] as RuneTotem
+		var tb := c_dict["b"] as RuneTotem
+		var line := c_dict["line"] as Line2D
+		if line != null and (ta == totem or tb == totem):
+			line.default_color = Color(1.0, 0.94, 0.58, 1.0)
+			line.width = 6.5
+			var tw := create_tween().set_parallel(true)
+			tw.tween_property(line, "width", 4.0, 0.28).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(line, "default_color", _conduit_target_color(ta, tb), 0.28)
+
+	_update_totem_visuals(totem)
+
+	var all_lit := true
+	for item in totems:
+		var t := item as RuneTotem
+		if t != null and not t.is_lit:
+			all_lit = false
+			break
+	if all_lit:
+		for item in totems:
+			var t := item as RuneTotem
+			if t != null:
+				t.locked = true
+		_solve_puzzle()
+		if _requires_torch and player != null and player.has_torch:
+			player.set_torch(false)
+			drop_torch_at(player.global_position + Vector2(player.facing) * 14.0, false)
+			Game.show_message("¡Todos los tótems arden! Jacobo suelta la antorcha y la reja se abre.", 3.2)
+
+
+func drop_torch_at(world_pos: Vector2, announce: bool = true) -> void:
+	var holder := Node2D.new()
+	holder.global_position = world_pos
+	holder.z_index = -1
+	var spr := Sprite2D.new()
+	spr.texture = TEX_HAND_TORCH
+	spr.scale = Vector2(0.85, 0.85)
+	spr.rotation_degrees = 62.0
+	holder.add_child(spr)
+	var fx := FIRE_PARTICLES_SCENE.instantiate() as CPUParticles2D
+	if fx != null:
+		fx.position = Vector2(7.0, -4.0)
+		fx.amount = 6
+		fx.emission_rect_extents = Vector2(2, 1)
+		fx.scale_amount_max = 1.8
+		holder.add_child(fx)
+	var light := PointLight2D.new()
+	light.position = Vector2(7.0, -4.0)
+	light.color = Color(1.0, 0.58, 0.2, 1.0)
+	light.energy = 1.2
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 128
+	tex.height = 128
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	light.texture = tex
+	light.texture_scale = 1.5
+	holder.add_child(light)
+	structures.add_child(holder)
+	if announce:
+		Game.show_message("Soltaste la antorcha.", 1.8)
+
+
+func _conduit_target_color(a: RuneTotem, b: RuneTotem) -> Color:
+	if a.is_lit and b.is_lit:
+		return Color(1.0, 0.56, 0.16, 0.95)
+	if a.is_lit or b.is_lit:
+		return Color(0.62, 0.34, 0.18, 0.72)
+	return Color(0.28, 0.19, 0.17, 0.75)
+
+
+func _update_totem_visuals(skip_pulse_for: RuneTotem = null) -> void:
+	for c_dict in totem_conduits:
+		var ta := c_dict["a"] as RuneTotem
+		var tb := c_dict["b"] as RuneTotem
+		var line := c_dict["line"] as Line2D
+		if line != null and ta != skip_pulse_for and tb != skip_pulse_for:
+			line.default_color = _conduit_target_color(ta, tb)
+	var lit_count := 0
+	for item in totems:
+		var t := item as RuneTotem
+		if t != null and t.is_lit:
+			lit_count += 1
+	for i in totem_orbs.size():
+		var orb := totem_orbs[i] as Sprite2D
+		if orb == null or not is_instance_valid(orb):
+			continue
+		var on := i < lit_count
+		orb.frame = 1 if on else 0
+		var ol := orb.get_node_or_null("PointLight2D") as PointLight2D
+		if ol != null:
+			ol.visible = on
 
 
 func _process(delta: float) -> void:

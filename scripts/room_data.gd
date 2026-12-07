@@ -33,7 +33,7 @@ const ROOMS := {
 	"room_01": {
 		"name": "Cámara de la Caída",
 		"type": "puzzle",
-		"hint": "Mantén E frente a un bloque: avanza para empujar o retrocede para halar. R reinicia la sala.",
+		"hint": "Toma la antorcha con E para encender los 5 tótems vinculados.",
 		"requires_item": "sword",
 		"locked_exits": ["1"],
 		"exits": {"1": {"room": "room_02", "spawn": "a"}},

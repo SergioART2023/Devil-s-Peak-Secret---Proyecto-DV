@@ -6,6 +6,7 @@ signal entered(exit_key: String)
 
 @export_enum("door", "gate") var kind := "door"
 @export var exit_key := ""
+@export var toggle_mode := ""
 var is_open := false
 
 @onready var sprite: AnimatedSprite2D = $Sprite2D
