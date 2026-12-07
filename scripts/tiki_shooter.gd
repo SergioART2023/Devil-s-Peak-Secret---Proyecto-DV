@@ -74,7 +74,7 @@ func _ready() -> void:
 
 
 func _ai(delta: float) -> void:
-	if player == null or player.state == Player.State.DEAD:
+	if player == null or player.state == Player.State.DEAD or player.state == Player.State.LOCKED:
 		velocity = Vector2.ZERO
 		if not attacking:
 			_play_state_anim("idle", facing_octant, 1.0)

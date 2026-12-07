@@ -56,6 +56,9 @@ var seal_orbs: Dictionary = {}       # "fire"/"earth"/"water" -> Sprite2D
 var totems: Array = []               # Array de RuneTotem
 var totem_conduits: Array = []       # {"a": RuneTotem, "b": RuneTotem, "line": Line2D}
 var totem_orbs: Array = []           # Orbes de progreso frente a la compuerta
+var torch_stand: TorchStand = null
+var filled_lava_cells: Array[Vector2i] = []
+var dropped_torch_positions: Array[Vector2] = []
 var _requires_torch := false
 var switches: Array = []
 var enemy_spawns: Array = []         # {"cell": Vector2i, "kind": String}
@@ -146,6 +149,8 @@ func can_block_enter(c: Vector2i, ignore_player: bool = false) -> bool:
 
 func fill_lava(c: Vector2i, block: Block) -> void:
 	grid[c.y][c.x] = "."
+	if not (c in filled_lava_cells):
+		filled_lava_cells.append(c)
 	blocks.erase(block)
 	if not _is_manual:
 		queue_redraw()
@@ -188,11 +193,21 @@ func _setup_manual_scene() -> void:
 				if tex_path.ends_with("lava_anim.png") or (tex_path.ends_with("volcanoe_tiles.png") and ac.x >= 14):
 					grid[cell.y][cell.x] = "~"
 					_has_lava = true
-		if solved:
+		var saved_lava: Array = Game.room_states.get(room_id, {}).get("filled_lava", [])
+		if not saved_lava.is_empty():
+			for item in saved_lava:
+				var fc: Vector2i = item
+				if fc.x >= 0 and fc.y >= 0 and fc.x < COLS and fc.y < ROWS:
+					grid[fc.y][fc.x] = "."
+					if not (fc in filled_lava_cells):
+						filled_lava_cells.append(fc)
+		elif solved:
 			for f in data.get("fill_on_solved", []):
 				var fc := Vector2i(f[0], f[1])
 				if fc.x >= 0 and fc.y >= 0 and fc.x < COLS and fc.y < ROWS:
 					grid[fc.y][fc.x] = "."
+					if not (fc in filled_lava_cells):
+						filled_lava_cells.append(fc)
 
 	# Puntos de spawn (ignorar si quedaron en (0, 0) sin colocar)
 	if has_node("Spawns"):
@@ -239,12 +254,25 @@ func _setup_manual_scene() -> void:
 				grid[lc.y][lc.x] = "#"
 		elif child is TorchStand:
 			_requires_torch = true
+			torch_stand = child as TorchStand
+			var saved_room: Dictionary = Game.room_states.get(room_id, {})
+			if saved_room.has("torch_has_item"):
+				torch_stand.set_has_torch(bool(saved_room["torch_has_item"]))
+			elif solved:
+				torch_stand.set_has_torch(false)
 			var tc := pos_to_cell(child.position)
 			if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS:
 				grid[tc.y][tc.x] = "#"
 		elif child is ArrowSwitch:
-			child.active = solved
+			var saved_sw: Dictionary = Game.room_states.get(room_id, {}).get("switch_states", {})
+			child.active = true if solved else bool(saved_sw.get(String(child.name), false))
 			switches.append(child)
+
+	# Restaurar antorchas dejadas en el suelo si se guardo estado de la sala
+	var saved_torches: Array = Game.room_states.get(room_id, {}).get("dropped_torches", [])
+	for tp_item in saved_torches:
+		var tp: Vector2 = tp_item
+		drop_torch_at(tp, false)
 
 	# Orbes de sellos frente a la compuerta (elementales o de totems)
 	if has_node("SealOrbs"):
@@ -260,6 +288,7 @@ func _setup_manual_scene() -> void:
 	# Totems vinculados (puzle de engranajes / luces)
 	var totems_node := entities.get_node_or_null("Totems")
 	if totems_node != null:
+		var saved_totems: Dictionary = Game.room_states.get(room_id, {}).get("totem_states", {})
 		for child in totems_node.get_children():
 			if child is RuneTotem:
 				var t := child as RuneTotem
@@ -268,6 +297,8 @@ func _setup_manual_scene() -> void:
 				if solved:
 					t.set_lit(true, false)
 					t.locked = true
+				elif saved_totems.has(String(t.name)):
+					t.set_lit(bool(saved_totems[String(t.name)]), false)
 				var tc := pos_to_cell(t.position)
 				if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS:
 					grid[tc.y][tc.x] = "#"
@@ -319,33 +350,47 @@ func _setup_manual_scene() -> void:
 					if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
 						grid[c.y][c.x] = "#"
 
-	# Bloques y objetos en Entities (si ya estaba resuelta, aparecen encima de sus placas o hundidos)
-	var fill_list: Array = data.get("fill_on_solved", [])
+	# Bloques y objetos en Entities (restaura posiciones guardadas o estado resuelto)
+	var saved_state: Dictionary = Game.room_states.get(room_id, {})
+	var saved_blocks: Dictionary = saved_state.get("block_cells", {})
+	var has_saved_blocks: bool = saved_state.has("block_cells")
 	var block_idx := 0
 	var fill_idx := 0
 	for child in entities.get_children():
 		if child is Block:
-			var target_cell: Vector2i = pos_to_cell(child.position)
+			var b := child as Block
+			var bname := String(b.name)
+			var target_cell: Vector2i = pos_to_cell(b.position)
 			var on_plate := false
-			if solved and child.rune_color != "":
+			if has_saved_blocks:
+				if saved_blocks.has(bname):
+					target_cell = saved_blocks[bname]
+					var pcol: String = plate_colors.get(target_cell, "")
+					on_plate = target_cell in plates and (pcol == "" or pcol == b.rune_color)
+				elif fill_idx < filled_lava_cells.size():
+					b.setup(self, filled_lava_cells[fill_idx])
+					b.set_sunken()
+					fill_idx += 1
+					block_idx += 1
+					continue
+			elif solved and b.rune_color != "":
 				for p in plates:
-					if plate_colors.get(p, "") == child.rune_color:
+					if plate_colors.get(p, "") == b.rune_color:
 						target_cell = p
 						on_plate = true
 						break
 			elif solved and block_idx < plates.size():
 				target_cell = plates[block_idx]
 				on_plate = true
-			elif solved and fill_idx < fill_list.size():
-				var fc := Vector2i(fill_list[fill_idx][0], fill_list[fill_idx][1])
-				child.setup(self, fc)
-				child.set_sunken()
+			elif solved and fill_idx < filled_lava_cells.size():
+				b.setup(self, filled_lava_cells[fill_idx])
+				b.set_sunken()
 				fill_idx += 1
 				block_idx += 1
 				continue
-			child.setup(self, target_cell)
-			child.set_lit(on_plate)
-			blocks.append(child)
+			b.setup(self, target_cell)
+			b.set_lit(on_plate)
+			blocks.append(b)
 			block_idx += 1
 
 	# Puntos de aparicion de enemigos para salas manuales de combate
@@ -508,6 +553,9 @@ func _apply_initial_state() -> void:
 				state = State.DONE
 			else:
 				state = State.WAITING
+				# Bloquea la salida de avance desde el inicio para no pasar sin pelear
+				for d in doors.get("2", []):
+					d.set_open(false, false)
 		_:
 			state = State.DONE
 
@@ -521,8 +569,47 @@ func _place_player() -> void:
 	player.global_position = pos
 	player.last_safe_pos = pos
 	entities.add_child(player)
-	if data.has("hint") and data["hint"] != "":
-		get_tree().create_timer(1.2).timeout.connect(func(): Game.show_message(data["hint"]))
+	if state == State.WAITING:
+		_spawn_enemies()
+	if not puzzle_done and not Game.cleared_rooms.has(room_id) and data.has("hint") and data["hint"] != "":
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if is_inside_tree():
+				Game.show_message(data["hint"])
+		)
+
+
+func save_room_state() -> void:
+	var st: Dictionary = {}
+	if not filled_lava_cells.is_empty():
+		st["filled_lava"] = filled_lava_cells.duplicate()
+	if not blocks.is_empty() or not filled_lava_cells.is_empty():
+		var bc: Dictionary = {}
+		for item in blocks:
+			var b := item as Block
+			if b != null and is_instance_valid(b):
+				bc[String(b.name)] = b.cell
+		st["block_cells"] = bc
+	if not totems.is_empty():
+		var ts: Dictionary = {}
+		for item in totems:
+			var t := item as RuneTotem
+			if t != null and is_instance_valid(t):
+				ts[String(t.name)] = t.is_lit
+		st["totem_states"] = ts
+	if not switches.is_empty():
+		var sw: Dictionary = {}
+		for item in switches:
+			var s := item as ArrowSwitch
+			if s != null and is_instance_valid(s):
+				sw[String(s.name)] = s.active
+		st["switch_states"] = sw
+	if torch_stand != null and is_instance_valid(torch_stand):
+		var stand_has_torch: bool = torch_stand.has_torch or (player != null and player.has_torch)
+		st["torch_has_item"] = stand_has_torch
+	if not dropped_torch_positions.is_empty():
+		st["dropped_torches"] = dropped_torch_positions.duplicate()
+	if not st.is_empty():
+		Game.room_states[room_id] = st
 
 
 # --- Puzzles y puertas ---------------------------------------------------------------------
@@ -581,11 +668,7 @@ func _on_door_entered(exit_key: String) -> void:
 
 
 # --- Combate -------------------------------------------------------------------------------
-func _start_combat() -> void:
-	state = State.COMBAT
-	for key in doors:
-		for d in doors[key]:
-			d.set_open(false)
+func _spawn_enemies() -> void:
 	enemies_alive = enemy_spawns.size()
 	for s in enemy_spawns:
 		var e: Enemy = (SLIME_SCENE if s["kind"] == "m" else TIKI_SCENE).instantiate()
@@ -595,13 +678,24 @@ func _start_combat() -> void:
 		entities.add_child(e)
 	if enemies_alive == 0:
 		_clear_room()
+
+
+func _start_combat() -> void:
+	if state != State.WAITING:
+		return
+	state = State.COMBAT
+	for key in doors:
+		for d in doors[key]:
+			d.set_open(false)
+	if enemies_alive <= 0:
+		_clear_room()
 	else:
 		Game.show_message("¡Derrota a todos los enemigos!")
 
 
 func _on_enemy_died(_enemy: Enemy) -> void:
 	enemies_alive -= 1
-	if enemies_alive <= 0 and state == State.COMBAT:
+	if enemies_alive <= 0 and state in [State.WAITING, State.COMBAT]:
 		_clear_room()
 
 
@@ -617,7 +711,7 @@ func _clear_room() -> void:
 # --- Bucle ---------------------------------------------------------------------------------
 func _physics_process(_delta: float) -> void:
 	if state == State.WAITING and player != null \
-			and player.global_position.distance_to(entry_pos) > TILE * 2.75:
+			and player.global_position.distance_to(entry_pos) > TILE * 2.0:
 		_start_combat()
 	if plates.size() > 0 or (not puzzle_done and switches.size() > 0):
 		_check_puzzle()
@@ -813,6 +907,8 @@ func _on_totem_interacted(totem: RuneTotem) -> void:
 
 
 func drop_torch_at(world_pos: Vector2, announce: bool = true) -> void:
+	if not (world_pos in dropped_torch_positions):
+		dropped_torch_positions.append(world_pos)
 	var holder := Node2D.new()
 	holder.global_position = world_pos
 	holder.z_index = -1

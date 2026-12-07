@@ -6,15 +6,21 @@ extends CanvasLayer
 # --- DEV: poner en false para ocultar/quitar los botones de teletransporte entre salas ---
 const DEV_ROOM_NAV := false
 signal dev_room_requested(room_id: String)
+signal resume_requested
+signal restart_room_requested
+signal new_game_requested
+signal main_menu_requested
+signal quit_requested
 
 const VIEW_W := Room.COLS * Room.TILE
 const VIEW_H := Room.ROWS * Room.TILE
 const HUD_MARGIN := 12
-const ITEM_ICON_SIZE := 64
+const ITEM_MARGIN := 6
+const ITEM_ICON_SIZE := 44
 const KEY_ICON_SIZE := 32
-const KEY_GAP := 4
+const KEY_GAP := 2
 const ITEM_SLOT_W := ITEM_ICON_SIZE + KEY_GAP + KEY_ICON_SIZE
-const ITEM_GAP := 8
+const ITEM_GAP := 6
 const HEARTS_TEX := preload("res://assets/sprites/ui/hearts.png")
 const SWORD_TEX := preload("res://assets/sprites/items/sword.png")
 const BOW_TEX := preload("res://assets/sprites/items/bow.png")
@@ -29,6 +35,8 @@ var msg_label: Label
 var title_label: Label
 var death_tint: ColorRect
 var over_panel: Control
+var pause_panel: Control
+var pause_resume_btn: Button
 var help_button: Button
 var help_panel: PanelContainer
 var _msg_tween: Tween
@@ -48,19 +56,22 @@ class HeartsRow extends Control:
 
 class ItemsRow extends Control:
 	func _draw() -> void:
+		var y := 0.0
 		if Game.has_item("sword"):
-			_draw_item(SWORD_TEX, BUTTON_J_TEX, 0)
+			_draw_item(SWORD_TEX, BUTTON_J_TEX, y)
+			y += ITEM_ICON_SIZE + ITEM_GAP
 		if Game.has_item("bow"):
-			_draw_item(BOW_TEX, BUTTON_K_TEX, ITEM_SLOT_W + ITEM_GAP)
+			_draw_item(BOW_TEX, BUTTON_K_TEX, y)
 
-	func _draw_item(texture: Texture2D, key: Texture2D, x: float) -> void:
-		draw_texture_rect(texture, Rect2(x, 0, ITEM_ICON_SIZE, ITEM_ICON_SIZE), false)
-		draw_texture_rect(key, Rect2(x + ITEM_ICON_SIZE + KEY_GAP,
-			ITEM_ICON_SIZE - KEY_ICON_SIZE, KEY_ICON_SIZE, KEY_ICON_SIZE), false)
+	func _draw_item(texture: Texture2D, key: Texture2D, y: float) -> void:
+		draw_texture_rect(texture, Rect2(0, y, ITEM_ICON_SIZE, ITEM_ICON_SIZE), false)
+		draw_texture_rect(key, Rect2(ITEM_ICON_SIZE + KEY_GAP,
+			y + (ITEM_ICON_SIZE - KEY_ICON_SIZE) * 0.5, KEY_ICON_SIZE, KEY_ICON_SIZE), false)
 
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	hearts = HeartsRow.new()
 	hearts.tex = HEARTS_TEX
@@ -69,8 +80,8 @@ func _ready() -> void:
 	add_child(hearts)
 
 	items = ItemsRow.new()
-	items.size = Vector2(2 * ITEM_SLOT_W + ITEM_GAP, ITEM_ICON_SIZE)
-	items.position = Vector2(VIEW_W - HUD_MARGIN - items.size.x, HUD_MARGIN)
+	items.size = Vector2(ITEM_SLOT_W, 2 * ITEM_ICON_SIZE + ITEM_GAP)
+	items.position = Vector2(VIEW_W - ITEM_MARGIN - items.size.x, ITEM_MARGIN)
 	items.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(items)
 
@@ -84,6 +95,7 @@ func _ready() -> void:
 
 	_build_help()
 	_build_game_over()
+	_build_pause_menu()
 
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
@@ -105,7 +117,7 @@ func _build_help() -> void:
 	add_child(help_panel)
 
 	var controls := Label.new()
-	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nEmpujar o halar bloques · Mantén E\nReiniciar sala · R\nVolver al menú · Esc"
+	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nInteractuar / bloques · E\nReiniciar sala · R\nMenú de pausa · Esc"
 	controls.add_theme_font_size_override("font_size", 18)
 	help_panel.add_child(controls)
 
@@ -215,6 +227,87 @@ func _build_game_over() -> void:
 	s.add_theme_color_override("font_outline_color", Color.BLACK)
 	s.add_theme_constant_override("outline_size", 6)
 	over_panel.add_child(s)
+
+
+func _build_pause_menu() -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.05, 0.02, 0.02, 0.72)
+	overlay.size = Vector2(VIEW_W, VIEW_H)
+	overlay.visible = false
+	pause_panel = overlay
+	add_child(pause_panel)
+
+	var card := PanelContainer.new()
+	card.size = Vector2(310, 340)
+	card.position = Vector2((VIEW_W - 310) * 0.5, (VIEW_H - 340) * 0.5)
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.14, 0.07, 0.06, 0.96)
+	card_style.border_color = Color(0.91, 0.63, 0.31, 1.0)
+	card_style.set_border_width_all(3)
+	card_style.set_corner_radius_all(12)
+	card_style.set_content_margin_all(20)
+	card.add_theme_stylebox_override("panel", card_style)
+	pause_panel.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "PAUSA"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.52, 1.0))
+	title.add_theme_color_override("font_outline_color", Color.BLACK)
+	title.add_theme_constant_override("outline_size", 5)
+	vbox.add_child(title)
+
+	var btn_normal := StyleBoxFlat.new()
+	btn_normal.bg_color = Color(0.25, 0.11, 0.08, 1.0)
+	btn_normal.border_color = Color(0.86, 0.56, 0.28, 1.0)
+	btn_normal.set_border_width_all(2)
+	btn_normal.set_corner_radius_all(8)
+	btn_normal.set_content_margin_all(8)
+	var btn_hover := btn_normal.duplicate() as StyleBoxFlat
+	btn_hover.bg_color = Color(0.45, 0.19, 0.10, 1.0)
+	btn_hover.border_color = Color(1.0, 0.84, 0.45, 1.0)
+	var btn_focus := btn_hover.duplicate() as StyleBoxFlat
+	btn_focus.border_color = Color(1.0, 0.94, 0.72, 1.0)
+
+	var entries: Array = [
+		["Reanudar", resume_requested],
+		["Reiniciar sala", restart_room_requested],
+		["Nuevo juego", new_game_requested],
+		["Menú principal", main_menu_requested],
+		["Salir del juego", quit_requested],
+	]
+	for i in entries.size():
+		var entry: Array = entries[i]
+		var btn := Button.new()
+		btn.text = String(entry[0])
+		btn.custom_minimum_size = Vector2(240, 38)
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.add_theme_font_size_override("font_size", 18)
+		btn.add_theme_color_override("font_color", Color(1.0, 0.94, 0.84, 1.0))
+		btn.add_theme_stylebox_override("normal", btn_normal)
+		btn.add_theme_stylebox_override("hover", btn_hover)
+		btn.add_theme_stylebox_override("pressed", btn_hover)
+		btn.add_theme_stylebox_override("focus", btn_focus)
+		var sig: Signal = entry[1]
+		btn.pressed.connect(func() -> void: sig.emit())
+		vbox.add_child(btn)
+		if i == 0:
+			pause_resume_btn = btn
+
+
+func show_pause(visible_flag: bool) -> void:
+	pause_panel.visible = visible_flag
+	help_button.visible = not visible_flag and not over_panel.visible
+	if visible_flag:
+		close_help()
+		if pause_resume_btn != null:
+			pause_resume_btn.grab_focus()
 
 
 func _on_hp_changed(hp: int, _max_hp: int) -> void:

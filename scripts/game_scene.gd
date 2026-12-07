@@ -13,28 +13,65 @@ var current_room_id := ""
 var current_spawn := "a"
 var transitioning := false
 var game_over := false
+var is_paused := false
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	room_holder.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player = PLAYER_SCENE.instantiate()
 	player.died.connect(_on_player_died)
 	Game.item_collected.connect(_on_item_collected)
 	hud.dev_room_requested.connect(_on_dev_room_requested)
+	hud.resume_requested.connect(func() -> void: _set_paused(false))
+	hud.restart_room_requested.connect(_on_restart_room_requested)
+	hud.new_game_requested.connect(_on_new_game_requested)
+	hud.main_menu_requested.connect(_on_main_menu_requested)
+	hud.quit_requested.connect(func() -> void: get_tree().quit())
 	hud.set_fade(1.0)
-	_load_room(Game.start_room, Game.start_spawn)
+	_load_room(Game.start_room, Game.start_spawn, false)
 	hud.fade_in(0.6)
+
+
+func _set_paused(value: bool) -> void:
+	if is_paused == value:
+		return
+	is_paused = value
+	get_tree().paused = is_paused
+	hud.show_pause(is_paused)
+
+
+func _on_restart_room_requested() -> void:
+	_set_paused(false)
+	if not Game.solved_rooms.has(current_room_id):
+		Game.room_states.erase(current_room_id)
+	_load_room(current_room_id, current_spawn, false)
+
+
+func _on_new_game_requested() -> void:
+	_set_paused(false)
+	Game.reset_run()
+	Game.change_scene(Game.SCENE_GAME)
+
+
+func _on_main_menu_requested() -> void:
+	_set_paused(false)
+	Game.change_scene(Game.SCENE_MENU)
 
 
 func _on_dev_room_requested(id: String) -> void:
 	if transitioning:
 		return
+	_set_paused(false)
 	game_over = false
 	hud.show_game_over(false)
-	_load_room(id, "a")
+	_load_room(id, "a", true)
 
 
-func _load_room(id: String, spawn: String) -> void:
+func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
 	if room != null:
+		if save_previous:
+			room.save_room_state()
 		if player.get_parent() != null:
 			player.get_parent().remove_child(player)
 		room_holder.remove_child(room)
@@ -75,6 +112,7 @@ func _on_exit_requested(target: String, spawn: String) -> void:
 		Game.change_scene(Game.SCENE_ENDING)
 		return
 	_load_room(target, spawn)
+	player.state = Player.State.LOCKED
 	await hud.fade_in(0.25)
 	player.state = Player.State.NORMAL
 	transitioning = false
@@ -121,8 +159,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.show_game_over(false)
 		Game.hp = Game.MAX_HP
 		Game.hp_changed.emit(Game.hp, Game.MAX_HP)
-		_load_room(current_room_id, current_spawn)
-	elif event.is_action_pressed("restart_room") and not transitioning and not game_over:
-		_load_room(current_room_id, current_spawn)   # util si un bloque queda atascado
-	elif event.is_action_pressed("pause"):
-		Game.change_scene(Game.SCENE_MENU)
+		_load_room(current_room_id, current_spawn, false)
+	elif event.is_action_pressed("pause") and not transitioning and not game_over:
+		_set_paused(not is_paused)
+	elif event.is_action_pressed("restart_room") and not transitioning and not game_over and not is_paused:
+		if not Game.solved_rooms.has(current_room_id):
+			Game.room_states.erase(current_room_id)
+		_load_room(current_room_id, current_spawn, false)   # util si un bloque queda atascado

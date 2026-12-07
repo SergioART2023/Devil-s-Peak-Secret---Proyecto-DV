@@ -17,6 +17,7 @@ var inventory: Dictionary = {"sword": false, "bow": false, "emerald": false}
 var cleared_rooms: Dictionary = {}   # salas de combate ya superadas
 var solved_rooms: Dictionary = {}    # salas de puzzle ya resueltas
 var taken_items: Dictionary = {}     # objetos ya recogidos ("sala:col,fila")
+var room_states: Dictionary = {}     # estado persistente detallado por sala (bloques, lava tapada, totems, antorcha...)
 var start_room: String = "temple"
 var start_spawn: String = "a"
 var ending_kind: String = "hidden"   # "hidden" (final oculto) | "demo" (fin de la primera entrega)
@@ -36,6 +37,7 @@ func reset_run() -> void:
 	cleared_rooms.clear()
 	solved_rooms.clear()
 	taken_items.clear()
+	room_states.clear()
 	start_room = "temple"
 	start_spawn = "a"
 	if debug_room != "" and RoomData.ROOMS.has(debug_room):
@@ -73,6 +75,7 @@ func show_message(text: String, seconds: float = 3.0) -> void:
 
 
 func change_scene(path: String) -> void:
+	get_tree().paused = false
 	get_tree().change_scene_to_file(path)
 
 

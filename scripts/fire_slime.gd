@@ -26,7 +26,7 @@ func _ready() -> void:
 
 func _ai(delta: float) -> void:
 	var sep := _separation_force() * SEPARATION_WEIGHT
-	var chasing := player != null and player.state != Player.State.DEAD \
+	var chasing := player != null and player.state != Player.State.DEAD and player.state != Player.State.LOCKED \
 			and global_position.distance_to(player.global_position) < SIGHT
 	if chasing:
 		var to_player := (player.global_position - global_position).normalized()
