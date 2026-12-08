@@ -102,6 +102,7 @@ func _on_dev_room_requested(id: String) -> void:
 
 func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
 	_set_upgrade_open(false)
+	Game.boss_bar_changed.emit(false, "", "", 0, 1, 1)
 	if room != null:
 		if save_previous:
 			room.save_room_state()
@@ -130,7 +131,7 @@ func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
 	room_holder.add_child(room)
 	player.reset_for_room()
 	hud.close_help()
-	var title: String = RoomData.ROOMS[id]["name"] if id in ["temple", "room_05", "room_06"] else ""
+	var title: String = RoomData.ROOMS[id]["name"] if id in ["temple", "room_05", "room_06", "room_07"] else ""
 	hud.show_room_title(title)
 
 

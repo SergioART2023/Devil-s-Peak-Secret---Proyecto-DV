@@ -9,6 +9,7 @@ signal inventory_changed
 signal upgrades_changed
 signal message_requested(text: String, seconds: float)
 signal item_collected(item_id: String)
+signal boss_bar_changed(visible_flag: bool, title: String, subtitle: String, cur_hp: int, max_hp: int, phase: int)
 
 const MAX_HP := 6         # 3 corazones (cada corazon = 2 puntos)
 const INITIAL_LIVES := 3  # vidas iniciales de Jacobo
@@ -27,6 +28,7 @@ var solved_rooms: Dictionary = {}    # salas de puzzle ya resueltas
 var taken_items: Dictionary = {}     # objetos ya recogidos ("sala:col,fila")
 var broken_jars: Dictionary = {}     # jarrones ya rotos ("sala:nombre")
 var room_states: Dictionary = {}     # estado persistente detallado por sala (bloques, lava tapada, totems, antorcha...)
+var boss_phase_checkpoint: int = 1   # fase alcanzada del jefe final (se mantiene al morir y reintentar)
 var start_room: String = "temple"
 var start_spawn: String = "a"
 var ending_kind: String = "hidden"   # "hidden" (final oculto) | "demo" (fin de la primera entrega)
@@ -51,6 +53,7 @@ func reset_run() -> void:
 	taken_items.clear()
 	broken_jars.clear()
 	room_states.clear()
+	boss_phase_checkpoint = 1
 	start_room = "temple"
 	start_spawn = "a"
 	if debug_room != "" and RoomData.ROOMS.has(debug_room):
@@ -142,7 +145,7 @@ func _setup_input() -> void:
 	_add_action("move_down", [KEY_S, KEY_DOWN])
 	_add_action("attack", [KEY_J, KEY_SPACE])      # espada
 	_add_action("bow", [KEY_K, KEY_X])             # arco
-	_add_action("dash", [KEY_Q])                   # dash en 8 direcciones
+	_add_action("dash", [KEY_L])                   # dash en 8 direcciones
 	_add_action("grab", [KEY_E, KEY_SHIFT])        # agarrar bloques (empujar / halar)
 	_add_action("restart_room", [KEY_R])
 	_add_action("pause", [KEY_ESCAPE])

@@ -17,7 +17,9 @@ const SWITCH_SCENE := preload("res://scenes/objects/arrow_switch.tscn")
 const COIN_DROP_SCENE := preload("res://scenes/objects/coin_drop.tscn")
 const SLIME_SCENE := preload("res://scenes/enemies/fire_slime.tscn")
 const TIKI_SCENE := preload("res://scenes/enemies/tiki_shooter.tscn")
+const TIKI_MELEE_SCENE := preload("res://scenes/enemies/tiki_melee.tscn")
 const HOUND_SCENE := preload("res://scenes/enemies/lava_hound.tscn")
+const BOSS_SCENE := preload("res://scenes/enemies/volcanic_boss.tscn")
 
 const TEX_FLOOR_A := preload("res://assets/sprites/tiles/floor_a.png")
 const TEX_FLOOR_B := preload("res://assets/sprites/tiles/floor_b.png")
@@ -81,6 +83,15 @@ var _beam_clock := 0.0
 var upgrade_bench: UpgradeBench = null
 var forge_gates_open := false
 var _fire_barrier: FireBarrier = null
+var boss: VolcanicBoss = null
+var boss_shields: Array = []
+var boss_runes: Array = []
+var boss_spawn_gates: Array = []
+var _boss_rune_cycle := 0
+var _boss_wave := 0
+var _boss_wave_alive := 0
+var _boss_wave_token := 0
+var _victory_player_light: PointLight2D = null
 var _requires_torch := false
 var switches: Array = []
 var enemy_spawns: Array = []         # {"cell": Vector2i, "kind": String}
@@ -163,6 +174,26 @@ func is_cell_walkable(c: Vector2i) -> bool:
 	if ch in ["#", "~", "g", "S"] or ch.is_valid_int():
 		return false
 	return block_at(c) == null and jar_at(c) == null
+
+
+## Casilla bloqueada para navegacion de enemigos (muros, compuertas, bloques, runas y lava opcional).
+func is_cell_blocked_for_enemy(c: Vector2i, avoid_lava: bool = true) -> bool:
+	var ch := char_at(c)
+	if ch in ["#", "g", "S"] or ch.is_valid_int():
+		return true
+	if avoid_lava and ch == "~":
+		return true
+	if block_at(c) != null:
+		return true
+	for item in boss_runes:
+		var r := item as BossRune
+		if r != null and is_instance_valid(r) and pos_to_cell(r.position) == c:
+			return true
+	for item in boss_shields:
+		var s := item as BossShield
+		if s != null and is_instance_valid(s) and s.raised and pos_to_cell(s.position) == c:
+			return true
+	return false
 
 
 ## Casilla a la que puede moverse un bloque. La lava SI se permite (el bloque la tapa).
@@ -490,6 +521,37 @@ func _setup_manual_scene() -> void:
 				frost_condensers.append(cond)
 				condenser_by_cell[pos_to_cell(cond.position)] = cond
 
+	# Elementos de sala de jefe final (Ignis-Kael, escudos de obsidiana y runas de sello)
+	var shields_node := structures.get_node_or_null("Shields")
+	if shields_node != null:
+		for child in shields_node.get_children():
+			if child is BossShield:
+				var bs := child as BossShield
+				boss_shields.append(bs)
+				if Game.cleared_rooms.has(room_id) or Game.boss_phase_checkpoint >= 3:
+					bs.set_raised(false, false)
+	var runes_node := entities.get_node_or_null("Runes")
+	if runes_node != null:
+		for child in runes_node.get_children():
+			if child is BossRune:
+				var br := child as BossRune
+				boss_runes.append(br)
+				br.activated.connect(_on_boss_rune_activated)
+	var gates_node := structures.get_node_or_null("SpawnGates")
+	if gates_node != null:
+		for child in gates_node.get_children():
+			if child is BossSpawnGate:
+				boss_spawn_gates.append(child as BossSpawnGate)
+	var boss_node := entities.get_node_or_null("VolcanicBoss") as VolcanicBoss
+	if boss_node != null:
+		if Game.cleared_rooms.has(room_id):
+			boss_node.queue_free()
+		else:
+			boss = boss_node
+			boss.phase_entered.connect(_on_boss_phase_entered)
+			boss.shield_window_ended.connect(_on_boss_shield_window_ended)
+			boss.died.connect(_on_boss_died)
+
 	# Puntos de aparicion de enemigos para salas manuales de combate
 	if not Game.cleared_rooms.has(room_id) and has_node("EnemySpawns"):
 		for marker in $EnemySpawns.get_children():
@@ -671,6 +733,14 @@ func _apply_initial_state() -> void:
 				# Bloquea la salida de avance desde el inicio para no pasar sin pelear
 				for d in doors.get("2", []):
 					d.set_open(false, false)
+		"boss":
+			if Game.cleared_rooms.has(room_id):
+				state = State.DONE
+				_apply_boss_blackout(false)
+			else:
+				state = State.WAITING
+				for d in doors.get("2", []):
+					d.set_open(false, false)
 		_:
 			state = State.DONE
 
@@ -684,7 +754,9 @@ func _place_player() -> void:
 	player.global_position = pos
 	player.last_safe_pos = pos
 	entities.add_child(player)
-	var should_spawn_enemies: bool = state == State.WAITING or (data["type"] == "forge" and state == State.IDLE and not Game.cleared_rooms.has(room_id))
+	if boss != null:
+		boss.setup(player)
+	var should_spawn_enemies: bool = (data["type"] != "boss") and (state == State.WAITING or (data["type"] == "forge" and state == State.IDLE and not Game.cleared_rooms.has(room_id)))
 	if should_spawn_enemies:
 		_spawn_enemies()
 	if not puzzle_done and not Game.cleared_rooms.has(room_id) and data.has("hint") and data["hint"] != "":
@@ -848,6 +920,19 @@ func _start_combat() -> void:
 	for key in doors:
 		for d in doors[key]:
 			d.set_open(false)
+	if data["type"] == "boss":
+		if boss != null and is_instance_valid(boss):
+			var start_phase := clampi(Game.boss_phase_checkpoint, 1, 3)
+			boss.start_fight(start_phase)
+			if start_phase == 1:
+				Game.show_message("¡IGNIS-KAEL DESPIERTA! Activa las runas doradas para derribar sus escudos.", 3.8)
+			elif start_phase == 2:
+				Game.show_message("¡Retomando FASE II: EL INVOCADOR MAGMÁTICO! ¡Derrota las oleadas!", 3.6)
+			else:
+				Game.show_message("¡Retomando FASE III: IGNIS-KAEL DESATADO! ¡Acaba con el Coloso!", 3.6)
+		else:
+			_clear_room()
+		return
 	if data["type"] == "forge":
 		_spawn_fire_barrier()
 	if enemies_alive <= 0:
@@ -1408,7 +1493,342 @@ func _update_frost_beam(allow_solve: bool) -> void:
 		Game.show_message("¡Energía insuficiente (%d/%d)! Haz pasar el rayo por ambos Cristales Condensadores." % [charged_count, total_cond], 3.4)
 
 
+# --- Jefe Final (Room 07): Runas, Oleadas, Apagon y Haz de Luz -----------------------------
+func _on_boss_phase_entered(new_phase: int) -> void:
+	if new_phase == 1:
+		_boss_rune_cycle = 0
+		_activate_boss_rune_pair()
+	elif new_phase == 2:
+		for item in boss_runes:
+			var r := item as BossRune
+			if r != null:
+				r.set_rune_state(0, false)
+		for item in boss_shields:
+			var s := item as BossShield
+			if s != null:
+				s.set_raised(true, true)
+		_spawn_boss_heart(Vector2(480.0, 340.0))
+		get_tree().create_timer(0.85, false).timeout.connect(func() -> void:
+			if is_inside_tree() and boss != null and not boss.dead and boss.phase == 2:
+				_spawn_boss_wave(1)
+		)
+	elif new_phase == 3:
+		_boss_wave_token += 1
+		for item in boss_spawn_gates:
+			var g := item as BossSpawnGate
+			if g != null:
+				g.close_gate(true)
+		for item in boss_runes:
+			var r := item as BossRune
+			if r != null:
+				r.set_rune_state(0, false)
+		for item in boss_shields:
+			var s := item as BossShield
+			if s != null:
+				s.set_raised(false, true)
+		_spawn_boss_heart(Vector2(480.0, 420.0))
+
+
+func _activate_boss_rune_pair() -> void:
+	if boss_runes.size() < 4:
+		return
+	for item in boss_shields:
+		var s := item as BossShield
+		if s != null:
+			s.set_raised(true, true)
+	var pairs: Array = [[0, 3], [1, 2], [0, 1], [2, 3]]
+	var pair: Array = pairs[_boss_rune_cycle % pairs.size()]
+	var a_idx: int = int(pair[0])
+	var b_idx: int = int(pair[1])
+	for i in boss_runes.size():
+		var r := boss_runes[i] as BossRune
+		if r != null:
+			var is_target := (i == a_idx or i == b_idx)
+			r.set_rune_state(1 if is_target else 0, is_target)
+
+
+func _on_boss_rune_activated(_rune: BossRune) -> void:
+	if boss == null or boss.dead or boss.phase != 1:
+		return
+	for item in boss_runes:
+		var r := item as BossRune
+		if r != null and r.rune_state == 1:
+			Game.show_message("¡Una runa activada! Golpea la otra runa dorada.", 1.8)
+			return
+	# Ambas runas activas fueron golpeadas: bajan los escudos y se abre campo de tiro
+	for item in boss_shields:
+		var s := item as BossShield
+		if s != null:
+			s.set_raised(false, true)
+	boss.open_vulnerability(7.5)
+	Game.show_message("¡Campo de tiro abierto! ¡Dispara al Coloso con el arco!", 3.2)
+
+
+func _on_boss_shield_window_ended() -> void:
+	if boss == null or boss.dead or boss.phase != 1:
+		return
+	_boss_rune_cycle += 1
+	_activate_boss_rune_pair()
+	Game.show_message("¡Ignis-Kael levanta sus escudos! Activa las nuevas runas doradas.", 2.8)
+
+
+func _spawn_boss_wave(wave_num: int) -> void:
+	_boss_wave = wave_num
+	_boss_wave_token += 1
+	var token := _boss_wave_token
+	if boss != null and is_instance_valid(boss) and not boss.dead:
+		boss.play_summon_animation()
+	# Indices de puertas laterales: 0=NW, 1=NE, 2=SW, 3=SE
+	var specs: Array = []
+	if wave_num == 1:
+		Game.show_message("¡OLEADA 1! ¡Las puertas laterales se abren: Slimes de Lava y Tiki Melee!", 3.2)
+		specs = [
+			[SLIME_SCENE, 0],
+			[TIKI_MELEE_SCENE, 3],
+			[SLIME_SCENE, 1],
+			[TIKI_MELEE_SCENE, 2],
+		]
+	else:
+		Game.show_message("¡OLEADA 2! ¡Llegan los refuerzos por las puertas: Guardia Tiki y Sabueso de Lava!", 3.4)
+		specs = [
+			[TIKI_MELEE_SCENE, 1],
+			[TIKI_MELEE_SCENE, 2],
+			[TIKI_SCENE, 0],
+			[HOUND_SCENE, 3],
+		]
+	_boss_wave_alive = specs.size()
+	_run_boss_wave_sequence(specs, token)
+
+
+func _run_boss_wave_sequence(specs: Array, token: int) -> void:
+	# Todos los enemigos de la oleada salen simultaneamente por las 4 puertas laterales
+	for i in specs.size():
+		var spec: Array = specs[i]
+		var sc := spec[0] as PackedScene
+		var gate_idx: int = int(spec[1])
+		_emerge_enemy_from_gate(sc, gate_idx, token)
+
+
+func _emerge_enemy_from_gate(sc: PackedScene, gate_idx: int, token: int) -> void:
+	var gate: BossSpawnGate = null
+	if gate_idx >= 0 and gate_idx < boss_spawn_gates.size():
+		gate = boss_spawn_gates[gate_idx] as BossSpawnGate
+
+	if gate != null:
+		gate.open_gate()
+		# Aviso visual claro antes de que el enemigo cruce el umbral
+		await get_tree().create_timer(0.65, false).timeout
+		if not is_inside_tree() or token != _boss_wave_token or boss == null \
+				or not is_instance_valid(boss) or boss.dead or boss.phase != 2 \
+				or player == null or player.state == Player.State.DEAD:
+			if is_instance_valid(gate):
+				gate.close_gate(false)
+			return
+
+	var start_pos := gate.get_spawn_pos() if gate != null else Vector2(120.0, 272.0)
+	var walk_pos := gate.get_walkout_pos() if gate != null else Vector2(200.0, 272.0)
+	_spawn_summon_burst(start_pos)
+
+	var e: Enemy = sc.instantiate()
+	e.position = start_pos
+	e.setup(player)
+	e.died.connect(_on_boss_wave_enemy_died)
+	e.modulate.a = 0.25
+	entities.add_child(e)
+
+	# Paso de salida desde la puerta hacia la arena antes de activar su IA
+	e.set_physics_process(false)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(e, "position", walk_pos, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(e, "modulate:a", 1.0, 0.28)
+	await tw.finished
+	if is_instance_valid(e) and not e.dead:
+		e.set_physics_process(true)
+
+	if gate != null and is_instance_valid(gate):
+		await get_tree().create_timer(0.35, false).timeout
+		if is_instance_valid(gate):
+			gate.close_gate(true)
+
+
+func _on_boss_wave_enemy_died(_enemy: Enemy) -> void:
+	_boss_wave_alive -= 1
+	if boss != null and is_instance_valid(boss) and not boss.dead:
+		boss.on_wave_enemy_killed()
+	if _boss_wave_alive <= 0 and _boss_wave == 1 and boss != null and not boss.dead and boss.phase == 2:
+		get_tree().create_timer(0.95, false).timeout.connect(func() -> void:
+			if is_inside_tree() and boss != null and not boss.dead and boss.phase == 2:
+				_spawn_boss_wave(2)
+		)
+
+
+func _spawn_summon_burst(pos: Vector2) -> void:
+	var fx := CPUParticles2D.new()
+	fx.global_position = pos
+	fx.z_index = 14
+	fx.one_shot = true
+	fx.explosiveness = 0.92
+	fx.amount = 16
+	fx.lifetime = 0.45
+	fx.spread = 180.0
+	fx.gravity = Vector2(0, -15)
+	fx.initial_velocity_min = 35.0
+	fx.initial_velocity_max = 95.0
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 4.0
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(1.0, 0.94, 0.58, 1.0), Color(1.0, 0.44, 0.1, 0.9), Color(0.5, 0.1, 0.04, 0.0)])
+	fx.color_ramp = grad
+	add_child(fx)
+	fx.emitting = true
+	get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
+		if is_instance_valid(fx):
+			fx.queue_free()
+	)
+
+
+func _spawn_boss_heart(pos: Vector2) -> void:
+	var hkey := "%s:phase_heart_%d_%d" % [room_id, int(pos.x), int(pos.y)]
+	Game.taken_items.erase(hkey)
+	var p: Pickup = PICKUP_SCENE.instantiate()
+	p.item_id = "heart"
+	p.key = hkey
+	p.position = pos
+	entities.add_child(p)
+
+
+func _on_boss_died(_enemy: Enemy) -> void:
+	state = State.DONE
+	Game.cleared_rooms[room_id] = true
+	Game.boss_phase_checkpoint = 1
+	_boss_wave_token += 1
+	for item in boss_spawn_gates:
+		var g := item as BossSpawnGate
+		if g != null:
+			g.close_gate(false)
+	for item in boss_shields:
+		var s := item as BossShield
+		if s != null:
+			s.set_raised(false, true)
+	for item in boss_runes:
+		var r := item as BossRune
+		if r != null:
+			r.set_rune_state(0, false)
+	for key in doors:
+		for d in doors[key]:
+			d.set_open(true, true)
+	_apply_boss_blackout(true)
+	Game.show_message("La luz del volcán se apaga... Un haz dorado guía a Jacobo hacia las profundidades.", 5.0)
+
+
+func _apply_boss_blackout(animate: bool) -> void:
+	# 1) Apagar todas las luces del santuario y oscurecer la sala por completo
+	var lighting := get_node_or_null("Lighting")
+	if lighting != null:
+		for child in lighting.get_children():
+			if child is PointLight2D:
+				var pl := child as PointLight2D
+				if animate:
+					var tw := create_tween()
+					tw.tween_property(pl, "energy", 0.0, 1.35).set_trans(Tween.TRANS_SINE)
+				else:
+					pl.energy = 0.0
+			elif child is CanvasModulate:
+				var cm := child as CanvasModulate
+				var dark_col := Color(0.03, 0.03, 0.05, 1.0)
+				if animate:
+					var tw := create_tween()
+					tw.tween_property(cm, "color", dark_col, 1.45).set_trans(Tween.TRANS_SINE)
+				else:
+					cm.color = dark_col
+
+	# 2) Crear un haz de luz dorado que guia desde el centro hacia la puerta este de la mazmorra
+	if has_node("VictoryBeam"):
+		return
+	var beam_root := Node2D.new()
+	beam_root.name = "VictoryBeam"
+	beam_root.z_index = 9
+	add_child(beam_root)
+
+	# Cono volumetrico de luz dorada sobre el camino hacia la puerta (x = 460 -> 952, y = 272)
+	var cone_outer := Polygon2D.new()
+	cone_outer.polygon = PackedVector2Array([
+		Vector2(450.0, 232.0), Vector2(954.0, 206.0), Vector2(954.0, 338.0), Vector2(450.0, 312.0)
+	])
+	cone_outer.color = Color(1.0, 0.88, 0.46, 0.0 if animate else 0.16)
+	beam_root.add_child(cone_outer)
+
+	var cone_inner := Polygon2D.new()
+	cone_inner.polygon = PackedVector2Array([
+		Vector2(475.0, 252.0), Vector2(954.0, 238.0), Vector2(954.0, 306.0), Vector2(475.0, 292.0)
+	])
+	cone_inner.color = Color(1.0, 0.96, 0.72, 0.0 if animate else 0.24)
+	beam_root.add_child(cone_inner)
+
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 160
+	tex.height = 160
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+
+	var light_xs: Array[float] = [480.0, 630.0, 780.0, 918.0]
+	var beam_lights: Array[PointLight2D] = []
+	for lx in light_xs:
+		var bl := PointLight2D.new()
+		bl.position = Vector2(lx, 272.0)
+		bl.color = Color(1.0, 0.90, 0.55, 1.0)
+		bl.energy = 0.0 if animate else (2.2 if lx > 850.0 else 1.55)
+		bl.texture = tex
+		bl.texture_scale = 2.0 if lx > 850.0 else 1.55
+		beam_root.add_child(bl)
+		beam_lights.append(bl)
+
+	# Particulas doradas flotando dentro del haz
+	var motes := CPUParticles2D.new()
+	motes.position = Vector2(720.0, 272.0)
+	motes.amount = 24
+	motes.lifetime = 2.2
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	motes.emission_rect_extents = Vector2(220.0, 32.0)
+	motes.direction = Vector2(1.0, -0.15)
+	motes.spread = 20.0
+	motes.gravity = Vector2(0, -6)
+	motes.initial_velocity_min = 8.0
+	motes.initial_velocity_max = 22.0
+	motes.scale_amount_min = 1.6
+	motes.scale_amount_max = 3.2
+	var mgrad := Gradient.new()
+	mgrad.colors = PackedColorArray([Color(1.0, 0.98, 0.80, 0.0), Color(1.0, 0.92, 0.56, 0.9), Color(1.0, 0.84, 0.36, 0.0)])
+	motes.color_ramp = mgrad
+	beam_root.add_child(motes)
+
+	# Luz tenue alrededor de Jacobo para que no se pierda en la oscuridad fuera del haz
+	_victory_player_light = PointLight2D.new()
+	_victory_player_light.color = Color(0.95, 0.88, 0.72, 1.0)
+	_victory_player_light.energy = 0.0 if animate else 0.75
+	_victory_player_light.texture = tex
+	_victory_player_light.texture_scale = 1.15
+	if player != null:
+		_victory_player_light.position = player.global_position
+	beam_root.add_child(_victory_player_light)
+
+	if animate:
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(cone_outer, "color:a", 0.16, 1.4).set_delay(1.45)
+		tw.tween_property(cone_inner, "color:a", 0.24, 1.4).set_delay(1.45)
+		for i in beam_lights.size():
+			var target_e := 2.2 if i == beam_lights.size() - 1 else 1.55
+			tw.tween_property(beam_lights[i], "energy", target_e, 1.4).set_delay(1.45)
+		tw.tween_property(_victory_player_light, "energy", 0.75, 1.2).set_delay(1.35)
+
+
 func _process(delta: float) -> void:
+	if _victory_player_light != null and is_instance_valid(_victory_player_light) and player != null and is_instance_valid(player):
+		_victory_player_light.position = player.global_position
 	if _beam_aura != null and _beam_mid != null:
 		_beam_clock += delta
 		_beam_aura.width = 11.5 + sin(_beam_clock * 9.0) * 1.8

@@ -47,8 +47,8 @@ const ATTACK_YOFF: Array[float] = [7.8, -19.9, -19.3, -19.6, 7.7, -22.3, -23.8, 
 const SEPARATION_RADIUS := 72.0
 const SEPARATION_WEIGHT := 1.45
 
-@export var move_speed := 84.0
-@export var sight_range := 440.0
+@export var move_speed := 88.0
+@export var sight_range := 1200.0
 @export var bite_trigger_dist := 64.0
 @export var bite_reach := 58.0
 @export var bite_damage := 2       # 2 puntos = 1 corazon completo
@@ -114,8 +114,7 @@ func _ai(delta: float) -> void:
 
 	if dist < sight_range:
 		var sep := _separation_force() * SEPARATION_WEIGHT
-		var steer := dir_to_player + sep
-		var move_dir := steer.normalized() if steer.length_squared() > 0.01 else dir_to_player
+		var move_dir := steer_toward(player.global_position, false, sep, delta)
 		velocity = move_dir * move_speed
 		_facing_octant = _dir_to_octant(move_dir)
 		_play_state_anim("walk", _facing_octant, 1.15)

@@ -3,10 +3,10 @@ extends Enemy
 ## Blob de lava (sin ojos): deambula y, si ve al jugador, se acerca para atacar.
 ## Hoja fire_slime.png: 12 columnas x 2 filas de 128x128. Fila 0 = idle, fila 1 = muerte.
 
-const SPEED := 68.0
-const SIGHT := 240.0
+const SPEED := 72.0
+const SIGHT := 1200.0
 const SEPARATION_RADIUS := 40.0
-const SEPARATION_WEIGHT := 1.45
+const SEPARATION_WEIGHT := 1.25
 const COLUMNS := 12
 const IDLE_FPS := 6.0
 const MOVE_FPS := 10.0
@@ -29,9 +29,8 @@ func _ai(delta: float) -> void:
 	var chasing := player != null and player.state != Player.State.DEAD and player.state != Player.State.LOCKED \
 			and global_position.distance_to(player.global_position) < SIGHT
 	if chasing:
-		var to_player := (player.global_position - global_position).normalized()
-		var steer := to_player + sep
-		velocity = (steer.normalized() if steer.length_squared() > 0.001 else to_player) * SPEED
+		var move_dir := steer_toward(player.global_position, false, sep, delta)
+		velocity = move_dir * SPEED
 	else:
 		wander_time -= delta
 		if wander_time <= 0.0:

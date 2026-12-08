@@ -386,6 +386,27 @@ z_index = -1
 position = Vector2(768, 42)
 item_id = "bow"
 
+[node name="Jars" type="Node2D" parent="Entities" unique_id=211774078]
+y_sort_enabled = true
+
+[node name="Jar_A1" parent="Entities/Jars" unique_id=691386265 instance=ExtResource("jar_scene")]
+position = Vector2(208, 80)
+
+[node name="Jar_A2" parent="Entities/Jars" unique_id=1120270879 instance=ExtResource("jar_scene")]
+position = Vector2(240, 80)
+
+[node name="Jar_A3" parent="Entities/Jars" unique_id=1124157854 instance=ExtResource("jar_scene")]
+position = Vector2(240, 112)
+
+[node name="Jar_B1" parent="Entities/Jars" unique_id=108311850 instance=ExtResource("jar_scene")]
+position = Vector2(624, 208)
+
+[node name="Jar_B2" parent="Entities/Jars" unique_id=657858328 instance=ExtResource("jar_scene")]
+position = Vector2(656, 208)
+
+[node name="Jar_B3" parent="Entities/Jars" unique_id=1708233686 instance=ExtResource("jar_scene")]
+position = Vector2(656, 240)
+
 [node name="Lighting" type="Node2D" parent="." unique_id=608968880]
 
 [node name="CanvasModulate" type="CanvasModulate" parent="Lighting" unique_id=1393669915]
@@ -467,24 +488,3 @@ color = Color(1, 0.38, 0.1, 1)
 energy = 1.35
 texture = SubResource("GradientTexture2D_light")
 texture_scale = 1.8
-
-[node name="Jars" type="Node2D" parent="Entities"]
-y_sort_enabled = true
-
-[node name="Jar_A1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
-position = Vector2(208, 80)
-
-[node name="Jar_A2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
-position = Vector2(240, 80)
-
-[node name="Jar_A3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
-position = Vector2(240, 112)
-
-[node name="Jar_B1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
-position = Vector2(624, 208)
-
-[node name="Jar_B2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
-position = Vector2(656, 208)
-
-[node name="Jar_B3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
-position = Vector2(656, 240)

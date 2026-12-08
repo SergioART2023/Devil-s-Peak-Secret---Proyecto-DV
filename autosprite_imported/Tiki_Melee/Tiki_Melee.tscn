@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://bt8fr08whsqb8"]
+
+[ext_resource type="SpriteFrames" uid="uid://65kevry1j3mi" path="res://autosprite_imported/Tiki_Melee/Tiki_Melee_frames.tres" id="1_3ggtq"]
+
+[node name="Tiki_Melee" type="AnimatedSprite2D" unique_id=1288945631]
+texture_filter = 1
+sprite_frames = ExtResource("1_3ggtq")
+animation = &"Attack Right_right"
+autoplay = "Attack Right_right"

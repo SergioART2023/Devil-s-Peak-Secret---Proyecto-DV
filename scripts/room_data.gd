@@ -3,7 +3,7 @@ extends RefCounted
 ## Datos de las salas del juego. Cada sala es un plano ASCII de 30x16 casillas (16 px c/u).
 ## Leyenda completa en docs/DISENO_SALAS.md
 
-const ORDER := ["temple", "room_01", "room_02", "room_03", "room_04", "room_05", "room_06"]
+const ORDER := ["temple", "room_01", "room_02", "room_03", "room_04", "room_05", "room_06", "room_07"]
 
 const ROOMS := {
 	"temple": {
@@ -159,7 +159,31 @@ const ROOMS := {
 		"name": "La Forja del Hielo",
 		"type": "forge",
 		"hint": "Gira los espejos (espada, arco o E) para guiar el rayo por ambos cristales hasta la Mesa de Mejoras.",
-		"exits": {"1": {"room": "room_05", "spawn": "b"}, "2": {"room": "@demo_end", "spawn": ""}},
+		"exits": {"1": {"room": "room_05", "spawn": "b"}, "2": {"room": "room_07", "spawn": "a"}},
+		"layout": [
+			"##############################",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"1.a........................b.2",
+			"1............................2",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"#............................#",
+			"##############################",
+		],
+	},
+	"room_07": {
+		"name": "Santuario de Ignis-Kael",
+		"type": "boss",
+		"hint": "Avanza para desafiar al Corazón del Volcán.",
+		"exits": {"1": {"room": "room_06", "spawn": "b"}, "2": {"room": "@demo_end", "spawn": ""}},
 		"layout": [
 			"##############################",
 			"#............................#",

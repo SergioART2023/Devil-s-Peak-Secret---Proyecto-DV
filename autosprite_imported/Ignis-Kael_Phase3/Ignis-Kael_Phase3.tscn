@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://8xjp8k5mpotx"]
+
+[ext_resource type="SpriteFrames" uid="uid://l41xruisqyoy" path="res://autosprite_imported/Ignis-Kael_Phase3/Ignis-Kael_Phase3_frames.tres" id="1_i2t8j"]
+
+[node name="Ignis-Kael_Phase3" type="AnimatedSprite2D" unique_id=1643511000]
+texture_filter = 1
+sprite_frames = ExtResource("1_i2t8j")
+animation = &"big_jump Southeast_right"
+autoplay = "big_jump Southeast_right"

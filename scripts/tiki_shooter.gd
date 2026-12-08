@@ -46,11 +46,11 @@ const IDLE_YOFF: Array[float] = [-1.5, 0.0, -1.5, 0.5, -1.5, 2.0, -0.5, 1.5]
 const WALK_YOFF: Array[float] = [2.5, 5.2, 1.2, 4.8, 2.5, 5.5, 2.5, 5.8]
 const ATTACK_YOFF: Array[float] = [2.5, 2.2, 2.5, 2.0, 3.0, 3.8, 5.2, 4.0]
 
-@export var move_speed := 52.0
+@export var move_speed := 58.0
 @export var retreat_dist := 125.0
 @export var chase_dist := 255.0
 @export var attack_range := 390.0
-@export var sight_range := 480.0
+@export var sight_range := 1200.0
 @export var fire_cooldown := 2.0
 @export var attack_speed_scale := 1.55
 
@@ -119,7 +119,12 @@ func _ai(delta: float) -> void:
 		desired = (perp + dir_to_player * radial).normalized()
 		speed = move_speed * 0.68
 
-	var safe_dir := _pick_safe_direction(desired) if desired != Vector2.ZERO else Vector2.ZERO
+	var safe_dir := Vector2.ZERO
+	if dist > chase_dist and dist < sight_range:
+		speed = move_speed * 0.95
+		safe_dir = steer_toward(player.global_position, true, Vector2.ZERO, delta)
+	elif desired != Vector2.ZERO:
+		safe_dir = _pick_safe_direction(desired)
 	if safe_dir != Vector2.ZERO:
 		var next_pos := global_position + safe_dir * speed * delta
 		if _touches_lava(next_pos, 4.0):

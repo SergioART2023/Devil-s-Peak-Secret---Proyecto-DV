@@ -315,6 +315,9 @@ func _on_sword_body_entered(body: Node) -> void:
 	elif body is FrostMirror and not _sword_hit.has(body.get_instance_id()):
 		_sword_hit[body.get_instance_id()] = true
 		body.toggle()
+	elif body is BossRune and not _sword_hit.has(body.get_instance_id()):
+		_sword_hit[body.get_instance_id()] = true
+		body.hit()
 
 
 func _on_sword_area_entered(area: Area2D) -> void:
@@ -340,6 +343,11 @@ func _on_sword_area_entered(area: Area2D) -> void:
 	if mirror != null and not _sword_hit.has(mirror.get_instance_id()):
 		_sword_hit[mirror.get_instance_id()] = true
 		mirror.toggle()
+		return
+	var rune := area.get_parent() as BossRune
+	if rune != null and not _sword_hit.has(rune.get_instance_id()):
+		_sword_hit[rune.get_instance_id()] = true
+		rune.hit()
 
 
 func _spawn_frost_slash_fx(world_pos: Vector2) -> void:

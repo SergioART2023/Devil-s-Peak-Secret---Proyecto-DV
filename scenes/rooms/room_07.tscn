@@ -1,0 +1,364 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
+[ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/tiles/ground-tiles-32x32.png" id="2_gtiles"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/lava_anim.png" id="3_lava"]
+[ext_resource type="Texture2D" path="res://assets/environments/volcanoe_tileset_and_assets/volcanoe_assets.png" id="4_vassets"]
+[ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/assets/stones.png" id="5_stones"]
+[ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/assets/assets-all.png" id="6_cassets"]
+[ext_resource type="PackedScene" path="res://scenes/objects/side_door.tscn" id="7_sdoor"]
+[ext_resource type="PackedScene" path="res://scenes/objects/boss_shield.tscn" id="8_shield"]
+[ext_resource type="PackedScene" path="res://scenes/objects/boss_rune.tscn" id="9_rune"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/volcanic_boss.tscn" id="10_boss"]
+[ext_resource type="PackedScene" path="res://scenes/objects/boss_spawn_gate.tscn" id="11_sgate"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
+texture = ExtResource("2_gtiles")
+texture_region_size = Vector2i(32, 32)
+1:1/0 = 0
+0:4/0 = 0
+1:4/0 = 0
+2:4/0 = 0
+0:5/0 = 0
+2:5/0 = 0
+4:5/0 = 0
+0:6/0 = 0
+1:6/0 = 0
+2:6/0 = 0
+5:6/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_lava"]
+texture = ExtResource("3_lava")
+texture_region_size = Vector2i(32, 32)
+0:0/animation_columns = 8
+0:0/animation_speed = 2.5
+0:0/animation_frame_0/duration = 1.0
+0:0/animation_frame_1/duration = 1.0
+0:0/animation_frame_2/duration = 1.0
+0:0/animation_frame_3/duration = 1.0
+0:0/animation_frame_4/duration = 1.0
+0:0/animation_frame_5/duration = 1.0
+0:0/animation_frame_6/duration = 1.0
+0:0/animation_frame_7/duration = 1.0
+0:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_room07"]
+tile_size = Vector2i(32, 32)
+sources/0 = SubResource("TileSetAtlasSource_ground")
+sources/1 = SubResource("TileSetAtlasSource_lava")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_rock"]
+size = Vector2(28, 24)
+
+[sub_resource type="Gradient" id="Gradient_light"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]
+gradient = SubResource("Gradient_light")
+width = 160
+height = 160
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[node name="Room07" type="Node2D"]
+script = ExtResource("1_room")
+
+[node name="TileMapLayer" type="TileMapLayer" parent="."]
+z_index = -2
+tile_map_data = PackedByteArray("AAAAAAAAAAAAAAQAAAAAAAEAAAAAAAUAAAAAAAIAAAAAAAUAAAAAAAMAAAAAAAUAAAAAAAQAAAAAAAUAAAAAAAUAAAAAAAUAAAAAAAYAAAAAAAUAAAAAAAcAAAAAAAUAAAAAAAgAAAAAAAUAAAAAAAkAAAAAAAUAAAAAAAoAAAAAAAUAAAAAAAsAAAAAAAUAAAAAAAwAAAAAAAUAAAAAAA0AAAAAAAUAAAAAAA4AAAAAAAUAAAAAAA8AAAAAAAYAAAABAAAAAAABAAQAAAABAAEAAQAAAAAAAAABAAIAAQAAAAAAAAABAAMAAQAAAAAAAAABAAQAAQAAAAAAAAABAAUAAAABAAEAAAABAAYAAAABAAEAAAABAAcAAAABAAEAAAABAAgAAAABAAEAAAABAAkAAAABAAEAAAABAAoAAAABAAEAAAABAAsAAAABAAEAAAABAAwAAAAEAAUAAAABAA0AAQAAAAAAAAABAA4AAQAAAAAAAAABAA8AAAABAAYAAAACAAAAAAABAAQAAAACAAEAAQAAAAAAAAACAAIAAQAAAAAAAAACAAMAAQAAAAAAAAACAAQAAQAAAAAAAAACAAUAAAAEAAUAAAACAAYAAAABAAEAAAACAAcAAAAFAAYAAAACAAgAAAABAAEAAAACAAkAAAABAAEAAAACAAoAAAABAAEAAAACAAsAAAABAAEAAAACAAwAAAABAAEAAAACAA0AAAABAAEAAAACAA4AAQAAAAAAAAACAA8AAAABAAYAAAADAAAAAAABAAQAAAADAAEAAQAAAAAAAAADAAIAAQAAAAAAAAADAAMAAQAAAAAAAAADAAQAAQAAAAAAAAADAAUAAAABAAEAAAADAAYAAAABAAEAAAADAAcAAAABAAEAAAADAAgAAAABAAEAAAADAAkAAAABAAEAAAADAAoAAAABAAEAAAADAAsAAAABAAEAAAADAAwAAAABAAEAAAADAA0AAAABAAEAAAADAA4AAAABAAEAAAADAA8AAAABAAYAAAAEAAAAAAABAAQAAAAEAAEAAQAAAAAAAAAEAAIAAQAAAAAAAAAEAAMAAQAAAAAAAAAEAAQAAQAAAAAAAAAEAAUAAAABAAEAAAAEAAYAAAABAAEAAAAEAAcAAAABAAEAAAAEAAgAAAABAAEAAAAEAAkAAAABAAEAAAAEAAoAAAAEAAUAAAAEAAsAAAABAAEAAAAEAAwAAAAFAAYAAAAEAA0AAAABAAEAAAAEAA4AAAABAAEAAAAEAA8AAAABAAYAAAAFAAAAAAABAAQAAAAFAAEAAQAAAAAAAAAFAAIAAQAAAAAAAAAFAAMAAQAAAAAAAAAFAAQAAQAAAAAAAAAFAAUAAAAFAAYAAAAFAAYAAAABAAEAAAAFAAcAAAABAAEAAAAFAAgAAAABAAEAAAAFAAkAAAABAAEAAAAFAAoAAAABAAEAAAAFAAsAAAABAAEAAAAFAAwAAAABAAEAAAAFAA0AAAABAAEAAAAFAA4AAAABAAEAAAAFAA8AAAABAAYAAAAGAAAAAAABAAQAAAAGAAEAAQAAAAAAAAAGAAIAAQAAAAAAAAAGAAMAAQAAAAAAAAAGAAQAAQAAAAAAAAAGAAUAAAABAAEAAAAGAAYAAAABAAEAAAAGAAcAAAABAAEAAAAGAAgAAAABAAEAAAAGAAkAAAABAAEAAAAGAAoAAAABAAEAAAAGAAsAAAABAAEAAAAGAAwAAAABAAEAAAAGAA0AAAABAAEAAAAGAA4AAAABAAEAAAAGAA8AAAABAAYAAAAHAAAAAAABAAQAAAAHAAEAAQAAAAAAAAAHAAIAAQAAAAAAAAAHAAMAAQAAAAAAAAAHAAQAAQAAAAAAAAAHAAUAAAABAAEAAAAHAAYAAAABAAEAAAAHAAcAAAABAAEAAAAHAAgAAAAEAAUAAAAHAAkAAAABAAEAAAAHAAoAAAAFAAYAAAAHAAsAAAABAAEAAAAHAAwAAAABAAEAAAAHAA0AAAABAAEAAAAHAA4AAAABAAEAAAAHAA8AAAABAAYAAAAIAAAAAAABAAQAAAAIAAEAAQAAAAAAAAAIAAIAAQAAAAAAAAAIAAMAAQAAAAAAAAAIAAQAAQAAAAAAAAAIAAUAAAABAAEAAAAIAAYAAAABAAEAAAAIAAcAAAABAAEAAAAIAAgAAAABAAEAAAAIAAkAAAABAAEAAAAIAAoAAAABAAEAAAAIAAsAAAABAAEAAAAIAAwAAAABAAEAAAAIAA0AAAABAAEAAAAIAA4AAAABAAEAAAAIAA8AAAABAAYAAAAJAAAAAAABAAQAAAAJAAEAAQAAAAAAAAAJAAIAAQAAAAAAAAAJAAMAAQAAAAAAAAAJAAQAAQAAAAAAAAAJAAUAAAABAAEAAAAJAAYAAAABAAEAAAAJAAcAAAABAAEAAAAJAAgAAAABAAEAAAAJAAkAAAABAAEAAAAJAAoAAAABAAEAAAAJAAsAAAABAAEAAAAJAAwAAAABAAEAAAAJAA0AAAAEAAUAAAAJAA4AAAABAAEAAAAJAA8AAAABAAYAAAAKAAAAAAABAAQAAAAKAAEAAQAAAAAAAAAKAAIAAQAAAAAAAAAKAAMAAQAAAAAAAAAKAAQAAQAAAAAAAAAKAAUAAAABAAEAAAAKAAYAAAAEAAUAAAAKAAcAAAABAAEAAAAKAAgAAAAFAAYAAAAKAAkAAAABAAEAAAAKAAoAAAABAAEAAAAKAAsAAAABAAEAAAAKAAwAAAABAAEAAAAKAA0AAAABAAEAAAAKAA4AAAABAAEAAAAKAA8AAAABAAYAAAALAAAAAAABAAQAAAALAAEAAAABAAEAAAALAAIAAAABAAEAAAALAAMAAAABAAEAAAALAAQAAQAAAAAAAAALAAUAAAABAAEAAAALAAYAAAABAAEAAAALAAcAAAABAAEAAAALAAgAAAABAAEAAAALAAkAAAABAAEAAAALAAoAAAABAAEAAAALAAsAAAABAAEAAAALAAwAAAABAAEAAAALAA0AAAABAAEAAAALAA4AAAABAAEAAAALAA8AAAABAAYAAAAMAAAAAAABAAQAAAAMAAEAAAABAAEAAAAMAAIAAAABAAEAAAAMAAMAAAABAAEAAAAMAAQAAQAAAAAAAAAMAAUAAAABAAEAAAAMAAYAAAABAAEAAAAMAAcAAAABAAEAAAAMAAgAAAABAAEAAAAMAAkAAAABAAEAAAAMAAoAAAABAAEAAAAMAAsAAAAEAAUAAAAMAAwAAAABAAEAAAAMAA0AAAAFAAYAAAAMAA4AAAABAAEAAAAMAA8AAAABAAYAAAANAAAAAAABAAQAAAANAAEAAAABAAEAAAANAAIAAAABAAEAAAANAAMAAAABAAEAAAANAAQAAQAAAAAAAAANAAUAAAABAAEAAAANAAYAAAAFAAYAAAANAAcAAAABAAEAAAANAAgAAAABAAEAAAANAAkAAAABAAEAAAANAAoAAAABAAEAAAANAAsAAAABAAEAAAANAAwAAAABAAEAAAANAA0AAAABAAEAAAANAA4AAAABAAEAAAANAA8AAAABAAYAAAAOAAAAAAABAAQAAAAOAAEAAAABAAEAAAAOAAIAAAABAAEAAAAOAAMAAAABAAEAAAAOAAQAAQAAAAAAAAAOAAUAAAABAAEAAAAOAAYAAAABAAEAAAAOAAcAAAABAAEAAAAOAAgAAAABAAEAAAAOAAkAAAABAAEAAAAOAAoAAAABAAEAAAAOAAsAAAABAAEAAAAOAAwAAAABAAEAAAAOAA0AAAABAAEAAAAOAA4AAAABAAEAAAAOAA8AAAABAAYAAAAPAAAAAAABAAQAAAAPAAEAAAABAAEAAAAPAAIAAAABAAEAAAAPAAMAAAABAAEAAAAPAAQAAQAAAAAAAAAPAAUAAAABAAEAAAAPAAYAAAABAAEAAAAPAAcAAAABAAEAAAAPAAgAAAABAAEAAAAPAAkAAAAEAAUAAAAPAAoAAAABAAEAAAAPAAsAAAAFAAYAAAAPAAwAAAABAAEAAAAPAA0AAAABAAEAAAAPAA4AAAABAAEAAAAPAA8AAAABAAYAAAAQAAAAAAABAAQAAAAQAAEAAAABAAEAAAAQAAIAAAABAAEAAAAQAAMAAAABAAEAAAAQAAQAAQAAAAAAAAAQAAUAAAABAAEAAAAQAAYAAAABAAEAAAAQAAcAAAABAAEAAAAQAAgAAAABAAEAAAAQAAkAAAABAAEAAAAQAAoAAAABAAEAAAAQAAsAAAABAAEAAAAQAAwAAAABAAEAAAAQAA0AAAABAAEAAAAQAA4AAAABAAEAAAAQAA8AAAABAAYAAAARAAAAAAABAAQAAAARAAEAAAABAAEAAAARAAIAAAABAAEAAAARAAMAAAABAAEAAAARAAQAAQAAAAAAAAARAAUAAAABAAEAAAARAAYAAAABAAEAAAARAAcAAAABAAEAAAARAAgAAAABAAEAAAARAAkAAAABAAEAAAARAAoAAAABAAEAAAARAAsAAAABAAEAAAARAAwAAAABAAEAAAARAA0AAAABAAEAAAARAA4AAAAEAAUAAAARAA8AAAABAAYAAAASAAAAAAABAAQAAAASAAEAAAABAAEAAAASAAIAAAABAAEAAAASAAMAAAABAAEAAAASAAQAAQAAAAAAAAASAAUAAAABAAEAAAASAAYAAAABAAEAAAASAAcAAAAEAAUAAAASAAgAAAABAAEAAAASAAkAAAAFAAYAAAASAAoAAAABAAEAAAASAAsAAAABAAEAAAASAAwAAAABAAEAAAASAA0AAAABAAEAAAASAA4AAAABAAEAAAASAA8AAAABAAYAAAATAAAAAAABAAQAAAATAAEAAQAAAAAAAAATAAIAAQAAAAAAAAATAAMAAQAAAAAAAAATAAQAAQAAAAAAAAATAAUAAAABAAEAAAATAAYAAAABAAEAAAATAAcAAAABAAEAAAATAAgAAAABAAEAAAATAAkAAAABAAEAAAATAAoAAAABAAEAAAATAAsAAAABAAEAAAATAAwAAAABAAEAAAATAA0AAAABAAEAAAATAA4AAAABAAEAAAATAA8AAAABAAYAAAAUAAAAAAABAAQAAAAUAAEAAQAAAAAAAAAUAAIAAQAAAAAAAAAUAAMAAQAAAAAAAAAUAAQAAQAAAAAAAAAUAAUAAAABAAEAAAAUAAYAAAABAAEAAAAUAAcAAAABAAEAAAAUAAgAAAABAAEAAAAUAAkAAAABAAEAAAAUAAoAAAABAAEAAAAUAAsAAAABAAEAAAAUAAwAAAAEAAUAAAAUAA0AAAABAAEAAAAUAA4AAAAFAAYAAAAUAA8AAAABAAYAAAAVAAAAAAABAAQAAAAVAAEAAQAAAAAAAAAVAAIAAQAAAAAAAAAVAAMAAQAAAAAAAAAVAAQAAQAAAAAAAAAVAAUAAAAEAAUAAAAVAAYAAAABAAEAAAAVAAcAAAAFAAYAAAAVAAgAAAABAAEAAAAVAAkAAAABAAEAAAAVAAoAAAABAAEAAAAVAAsAAAABAAEAAAAVAAwAAAABAAEAAAAVAA0AAAABAAEAAAAVAA4AAAABAAEAAAAVAA8AAAABAAYAAAAWAAAAAAABAAQAAAAWAAEAAQAAAAAAAAAWAAIAAQAAAAAAAAAWAAMAAQAAAAAAAAAWAAQAAQAAAAAAAAAWAAUAAAABAAEAAAAWAAYAAAABAAEAAAAWAAcAAAABAAEAAAAWAAgAAAABAAEAAAAWAAkAAAABAAEAAAAWAAoAAAABAAEAAAAWAAsAAAABAAEAAAAWAAwAAAABAAEAAAAWAA0AAAABAAEAAAAWAA4AAAABAAEAAAAWAA8AAAABAAYAAAAXAAAAAAABAAQAAAAXAAEAAQAAAAAAAAAXAAIAAQAAAAAAAAAXAAMAAQAAAAAAAAAXAAQAAQAAAAAAAAAXAAUAAAABAAEAAAAXAAYAAAABAAEAAAAXAAcAAAABAAEAAAAXAAgAAAABAAEAAAAXAAkAAAABAAEAAAAXAAoAAAAEAAUAAAAXAAsAAAABAAEAAAAXAAwAAAAFAAYAAAAXAA0AAAABAAEAAAAXAA4AAAABAAEAAAAXAA8AAAABAAYAAAAYAAAAAAABAAQAAAAYAAEAAQAAAAAAAAAYAAIAAQAAAAAAAAAYAAMAAQAAAAAAAAAYAAQAAQAAAAAAAAAYAAUAAAAFAAYAAAAYAAYAAAABAAEAAAAYAAcAAAABAAEAAAAYAAgAAAABAAEAAAAYAAkAAAABAAEAAAAYAAoAAAABAAEAAAAYAAsAAAABAAEAAAAYAAwAAAABAAEAAAAYAA0AAAABAAEAAAAYAA4AAAABAAEAAAAYAA8AAAABAAYAAAAZAAAAAAABAAQAAAAZAAEAAQAAAAAAAAAZAAIAAQAAAAAAAAAZAAMAAQAAAAAAAAAZAAQAAQAAAAAAAAAZAAUAAAABAAEAAAAZAAYAAAABAAEAAAAZAAcAAAABAAEAAAAZAAgAAAABAAEAAAAZAAkAAAABAAEAAAAZAAoAAAABAAEAAAAZAAsAAAABAAEAAAAZAAwAAAABAAEAAAAZAA0AAAABAAEAAAAZAA4AAAABAAEAAAAZAA8AAAABAAYAAAAaAAAAAAABAAQAAAAaAAEAAQAAAAAAAAAaAAIAAQAAAAAAAAAaAAMAAQAAAAAAAAAaAAQAAQAAAAAAAAAaAAUAAAABAAEAAAAaAAYAAAABAAEAAAAaAAcAAAABAAEAAAAaAAgAAAAEAAUAAAAaAAkAAAABAAEAAAAaAAoAAAAFAAYAAAAaAAsAAAABAAEAAAAaAAwAAAABAAEAAAAaAA0AAAABAAEAAAAaAA4AAAABAAEAAAAaAA8AAAABAAYAAAAbAAAAAAABAAQAAAAbAAEAAQAAAAAAAAAbAAIAAQAAAAAAAAAbAAMAAQAAAAAAAAAbAAQAAQAAAAAAAAAbAAUAAAABAAEAAAAbAAYAAAABAAEAAAAbAAcAAAABAAEAAAAbAAgAAAABAAEAAAAbAAkAAAABAAEAAAAbAAoAAAABAAEAAAAbAAsAAAABAAEAAAAbAAwAAAABAAEAAAAbAA0AAAABAAEAAAAbAA4AAQAAAAAAAAAbAA8AAAABAAYAAAAcAAAAAAABAAQAAAAcAAEAAQAAAAAAAAAcAAIAAQAAAAAAAAAcAAMAAQAAAAAAAAAcAAQAAQAAAAAAAAAcAAUAAAABAAEAAAAcAAYAAAABAAEAAAAcAAcAAAABAAEAAAAcAAgAAAABAAEAAAAcAAkAAAABAAEAAAAcAAoAAAABAAEAAAAcAAsAAAABAAEAAAAcAAwAAAABAAEAAAAcAA0AAQAAAAAAAAAcAA4AAQAAAAAAAAAcAA8AAAABAAYAAAAdAAAAAAACAAQAAAAdAAEAAAACAAUAAAAdAAIAAAACAAUAAAAdAAMAAAACAAUAAAAdAAQAAAACAAUAAAAdAAUAAAACAAUAAAAdAAYAAAACAAUAAAAdAAcAAAACAAUAAAAdAAgAAAACAAUAAAAdAAkAAAACAAUAAAAdAAoAAAACAAUAAAAdAAsAAAACAAUAAAAdAAwAAAACAAUAAAAdAA0AAAACAAUAAAAdAA4AAAACAAUAAAAdAA8AAAACAAYAAAA=")
+tile_set = SubResource("TileSet_room07")
+
+[node name="FloorDecor" type="Node2D" parent="."]
+z_index = -2
+
+[node name="ArenaPad_Center" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.84, 0.62, 0.56, 0.78)
+position = Vector2(480, 304)
+scale = Vector2(2.4, 1.8)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Path_W" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.80, 0.64, 0.58, 0.72)
+position = Vector2(144, 272)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Path_E1" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.84, 0.72, 0.56, 0.76)
+position = Vector2(688, 272)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Path_E2" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.84, 0.72, 0.56, 0.76)
+position = Vector2(832, 272)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Skull_1" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(260, 444)
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(199, 10, 19, 18)
+
+[node name="Ribs_1" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(700, 444)
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(227, 11, 27, 18)
+
+[node name="DoorFloor_Left" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(22, 260)
+scale = Vector2(0.625, 1.25)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="DoorFloor_Right" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(938, 260)
+scale = Vector2(0.625, 1.25)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="DoorFloor_NW" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(22, 176)
+scale = Vector2(0.625, 1.05)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="DoorFloor_NE" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(938, 176)
+scale = Vector2(0.625, 1.05)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="DoorFloor_SW" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(22, 372)
+scale = Vector2(0.625, 1.05)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="DoorFloor_SE" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(938, 372)
+scale = Vector2(0.625, 1.05)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="Structures" type="Node2D" parent="."]
+
+[node name="Exit_Room06" parent="Structures" instance=ExtResource("7_sdoor")]
+position = Vector2(12, 270)
+scale = Vector2(-1, 1)
+exit_key = "1"
+
+[node name="Exit_DungeonNext" parent="Structures" instance=ExtResource("7_sdoor")]
+position = Vector2(948, 270)
+exit_key = "2"
+
+[node name="SpawnGates" type="Node2D" parent="Structures"]
+
+[node name="SpawnGate_NW" parent="Structures/SpawnGates" instance=ExtResource("11_sgate")]
+position = Vector2(12, 184)
+scale = Vector2(-1, 1)
+exit_dir = Vector2(1, 0)
+
+[node name="SpawnGate_NE" parent="Structures/SpawnGates" instance=ExtResource("11_sgate")]
+position = Vector2(948, 184)
+exit_dir = Vector2(-1, 0)
+
+[node name="SpawnGate_SW" parent="Structures/SpawnGates" instance=ExtResource("11_sgate")]
+position = Vector2(12, 380)
+scale = Vector2(-1, 1)
+exit_dir = Vector2(1, 0)
+
+[node name="SpawnGate_SE" parent="Structures/SpawnGates" instance=ExtResource("11_sgate")]
+position = Vector2(948, 380)
+exit_dir = Vector2(-1, 0)
+
+[node name="Shields" type="Node2D" parent="Structures"]
+
+[node name="Shield_1" parent="Structures/Shields" instance=ExtResource("8_shield")]
+position = Vector2(400, 176)
+
+[node name="Shield_2" parent="Structures/Shields" instance=ExtResource("8_shield")]
+position = Vector2(432, 176)
+
+[node name="Shield_3" parent="Structures/Shields" instance=ExtResource("8_shield")]
+position = Vector2(464, 176)
+
+[node name="Shield_4" parent="Structures/Shields" instance=ExtResource("8_shield")]
+position = Vector2(496, 176)
+
+[node name="Shield_5" parent="Structures/Shields" instance=ExtResource("8_shield")]
+position = Vector2(528, 176)
+
+[node name="Shield_6" parent="Structures/Shields" instance=ExtResource("8_shield")]
+position = Vector2(560, 176)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="a" type="Marker2D" parent="Spawns"]
+position = Vector2(80, 272)
+
+[node name="b" type="Marker2D" parent="Spawns"]
+position = Vector2(880, 272)
+
+[node name="Entities" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="VolcanicBoss" parent="Entities" instance=ExtResource("10_boss")]
+position = Vector2(480, 102)
+
+[node name="Runes" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Rune_NW" parent="Entities/Runes" instance=ExtResource("9_rune")]
+position = Vector2(176, 224)
+
+[node name="Rune_NE" parent="Entities/Runes" instance=ExtResource("9_rune")]
+position = Vector2(784, 224)
+
+[node name="Rune_SW" parent="Entities/Runes" instance=ExtResource("9_rune")]
+position = Vector2(176, 400)
+
+[node name="Rune_SE" parent="Entities/Runes" instance=ExtResource("9_rune")]
+position = Vector2(784, 400)
+
+[node name="Obstacles" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="CoverRock_W" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(304, 336)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/CoverRock_W"]
+texture_filter = 1
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(96, 5, 31, 27)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/CoverRock_W"]
+shape = SubResource("RectangleShape2D_rock")
+
+[node name="CoverRock_E" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(656, 336)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/CoverRock_E"]
+texture_filter = 1
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(96, 5, 31, 27)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/CoverRock_E"]
+shape = SubResource("RectangleShape2D_rock")
+
+[node name="Brazier_LTop" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(48, 228)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_LTop"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_LTop"]
+shape = SubResource("RectangleShape2D_rock")
+
+[node name="Brazier_LBot" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(48, 316)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_LBot"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_LBot"]
+shape = SubResource("RectangleShape2D_rock")
+
+[node name="Brazier_RTop" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(912, 228)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_RTop"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_RTop"]
+shape = SubResource("RectangleShape2D_rock")
+
+[node name="Brazier_RBot" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(912, 316)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_RBot"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_RBot"]
+shape = SubResource("RectangleShape2D_rock")
+
+[node name="Lighting" type="Node2D" parent="."]
+
+[node name="CanvasModulate" type="CanvasModulate" parent="Lighting"]
+color = Color(0.32, 0.24, 0.22, 1)
+
+[node name="Light_Caldera" type="PointLight2D" parent="Lighting"]
+position = Vector2(480, 108)
+color = Color(1.0, 0.42, 0.12, 1)
+energy = 1.65
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 4.0
+
+[node name="Light_ArenaCenter" type="PointLight2D" parent="Lighting"]
+position = Vector2(480, 312)
+color = Color(1.0, 0.56, 0.24, 1)
+energy = 1.25
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 4.2
+
+[node name="Light_LeftDoor" type="PointLight2D" parent="Lighting"]
+position = Vector2(64, 272)
+color = Color(1.0, 0.58, 0.24, 1)
+energy = 1.15
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.0
+
+[node name="Light_RightDoor" type="PointLight2D" parent="Lighting"]
+position = Vector2(896, 272)
+color = Color(1.0, 0.58, 0.24, 1)
+energy = 1.15
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.0
+
+[node name="Light_LavaBL" type="PointLight2D" parent="Lighting"]
+position = Vector2(64, 448)
+color = Color(1.0, 0.38, 0.1, 1)
+energy = 1.3
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.8
+
+[node name="Light_LavaBR" type="PointLight2D" parent="Lighting"]
+position = Vector2(896, 448)
+color = Color(1.0, 0.38, 0.1, 1)
+energy = 1.3
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.8

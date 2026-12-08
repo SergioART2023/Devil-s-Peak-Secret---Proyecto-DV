@@ -24,6 +24,11 @@ var _room: Room
 var _lava_cd := 0.0
 var _frost_fx: CPUParticles2D = null
 var _mod_tween: Tween = null
+var _nav_path: Array[Vector2i] = []
+var _nav_timer: float = 0.0
+var _avoid_sign: float = 1.0
+var _stuck_timer: float = 0.0
+var _last_nav_pos: Vector2 = Vector2.ZERO
 
 @onready var sprite: Node2D = $Sprite2D
 
@@ -32,6 +37,8 @@ func _ready() -> void:
 	hp = max_hp
 	add_to_group("enemy")
 	_room = _find_room()
+	_avoid_sign = 1.0 if (get_instance_id() % 2 == 0) else -1.0
+	_last_nav_pos = global_position
 
 
 func setup(p: Player) -> void:
@@ -192,6 +199,141 @@ func _find_room() -> Room:
 
 func _ai(_delta: float) -> void:
 	velocity = Vector2.ZERO
+
+
+## Navegacion inteligente hacia un objetivo: combina linea directa, BFS en la rejilla de la sala
+## y rodeo dinamico con test_move para no atascarse con rocas, runas, muros ni lava.
+func steer_toward(target_pos: Vector2, avoid_lava: bool = true, sep_vec: Vector2 = Vector2.ZERO, delta: float = 0.016) -> Vector2:
+	# Detector de atasco: si apenas avanzo en 0.25 s, invierte lado de rodeo y recalcula ruta
+	if global_position.distance_to(_last_nav_pos) < 2.5:
+		_stuck_timer += delta
+		if _stuck_timer >= 0.26:
+			_avoid_sign = -_avoid_sign
+			_nav_timer = 0.0
+			_stuck_timer = 0.0
+	else:
+		_stuck_timer = 0.0
+		_last_nav_pos = global_position
+
+	var waypoint := target_pos
+	var direct_to_target := target_pos - global_position
+	var direct_dist := direct_to_target.length()
+	var direct_dir := direct_to_target / maxf(direct_dist, 0.001)
+
+	if _room != null and direct_dist > 26.0:
+		var line_clear := _is_nav_line_clear(target_pos, avoid_lava) and not test_move(global_transform, direct_dir * 16.0)
+		if line_clear:
+			_nav_path.clear()
+			waypoint = target_pos
+		else:
+			_nav_timer -= delta
+			if _nav_timer <= 0.0 or _nav_path.is_empty():
+				_nav_timer = 0.22
+				_nav_path = _compute_grid_path(_room.pos_to_cell(global_position), _room.pos_to_cell(target_pos), avoid_lava)
+			while not _nav_path.is_empty() and global_position.distance_to(_room.cell_to_pos(_nav_path[0])) < 18.0:
+				_nav_path.remove_at(0)
+			if not _nav_path.is_empty():
+				waypoint = _room.cell_to_pos(_nav_path[0])
+
+	var to_wp := waypoint - global_position
+	if to_wp.length_squared() < 1.0:
+		return Vector2.ZERO
+	var base_dir := to_wp.normalized()
+	var combined := base_dir + sep_vec * 0.75
+	var desired := combined.normalized() if combined.length_squared() > 0.01 else base_dir
+
+	var s := _avoid_sign
+	var angles: Array[float] = [
+		0.0,
+		0.42 * s, -0.42 * s,
+		0.85 * s, -0.85 * s,
+		1.30 * s, -1.30 * s,
+		1.85 * s, -1.85 * s,
+		2.40 * s, -2.40 * s,
+		PI,
+	]
+	for a in angles:
+		var cand := desired.rotated(a).normalized()
+		if _is_step_clear(cand, avoid_lava):
+			return cand
+	return base_dir
+
+
+func _is_step_clear(dir: Vector2, avoid_lava: bool) -> bool:
+	if avoid_lava and _room != null:
+		var probes: Array[float] = [10.0, 22.0]
+		for d_check in probes:
+			var probe: Vector2 = global_position + dir * d_check + Vector2(0.0, 6.0)
+			if _room.is_lava(_room.pos_to_cell(probe)):
+				return false
+	if test_move(global_transform, dir * 13.0):
+		return false
+	return true
+
+
+func _is_nav_line_clear(target_pos: Vector2, avoid_lava: bool) -> bool:
+	if _room == null:
+		return true
+	var diff := target_pos - global_position
+	var dist := diff.length()
+	if dist <= 16.0:
+		return true
+	var dir := diff / dist
+	var step := 18.0
+	var d := step
+	while d < dist - 14.0:
+		var pt := global_position + dir * d
+		if _room.is_cell_blocked_for_enemy(_room.pos_to_cell(pt), avoid_lava):
+			return false
+		d += step
+	return true
+
+
+func _compute_grid_path(start: Vector2i, goal: Vector2i, avoid_lava: bool) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if _room == null or start == goal:
+		return result
+	var queue: Array[Vector2i] = [start]
+	var head: int = 0
+	var came_from: Dictionary = {}
+	came_from[start] = start
+
+	var dirs: Array[Vector2i] = [
+		Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP,
+		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
+	]
+	var found := false
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		if cur == goal:
+			found = true
+			break
+		for d in dirs:
+			var nxt := cur + d
+			if nxt.x < 0 or nxt.y < 0 or nxt.x >= Room.COLS or nxt.y >= Room.ROWS:
+				continue
+			if came_from.has(nxt):
+				continue
+			if nxt != goal and _room.is_cell_blocked_for_enemy(nxt, avoid_lava):
+				continue
+			# Evitar cortar esquinas en diagonal sobre muros/obstaculos/lava
+			if d.x != 0 and d.y != 0:
+				var c1 := Vector2i(cur.x + d.x, cur.y)
+				var c2 := Vector2i(cur.x, cur.y + d.y)
+				if _room.is_cell_blocked_for_enemy(c1, avoid_lava) or _room.is_cell_blocked_for_enemy(c2, avoid_lava):
+					continue
+			came_from[nxt] = cur
+			queue.append(nxt)
+
+	if not found:
+		return result
+	var step_cell: Vector2i = goal
+	while step_cell != start:
+		result.append(step_cell)
+		step_cell = came_from[step_cell]
+	result.reverse()
+	return result
 
 
 func _contact_check() -> void:

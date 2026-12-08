@@ -98,6 +98,12 @@ func _on_body_entered(body: Node) -> void:
 		if is_frost:
 			_explode_frost()
 		queue_free()
+	elif body is BossRune:
+		_hit = true
+		body.hit()
+		if is_frost:
+			_explode_frost()
+		queue_free()
 	elif body is StaticBody2D:
 		_hit = true
 		if is_frost:
@@ -143,6 +149,13 @@ func _on_area_entered(area: Area2D) -> void:
 		var mirror := area.get_parent() as FrostMirror
 		_hit = true
 		mirror.toggle()
+		if is_frost:
+			_explode_frost()
+		queue_free()
+	elif area.get_parent() is BossRune:
+		var rune := area.get_parent() as BossRune
+		_hit = true
+		rune.hit()
 		if is_frost:
 			_explode_frost()
 		queue_free()

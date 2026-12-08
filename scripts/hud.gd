@@ -51,6 +51,10 @@ var upgrade_coins_label: Label
 var upgrade_sword_btn: Button
 var upgrade_bow_btn: Button
 var upgrade_close_btn: Button
+var boss_bar_box: VBoxContainer
+var boss_title_label: Label
+var boss_bar_fill: ColorRect
+var boss_bar_bg: PanelContainer
 var help_button: Button
 var help_panel: PanelContainer
 var _msg_tween: Tween
@@ -120,6 +124,7 @@ func _ready() -> void:
 	title_label.modulate.a = 0.0
 
 	_build_help()
+	_build_boss_bar()
 	_build_game_over()
 	_build_pause_menu()
 	_build_upgrade_menu()
@@ -136,6 +141,7 @@ func _ready() -> void:
 	Game.inventory_changed.connect(items.queue_redraw)
 	Game.upgrades_changed.connect(items.queue_redraw)
 	Game.upgrades_changed.connect(refresh_upgrade_menu)
+	Game.boss_bar_changed.connect(_on_boss_bar_changed)
 	Game.message_requested.connect(show_message)
 	_on_hp_changed(Game.hp, Game.MAX_HP)
 	_on_lives_changed(Game.lives)
@@ -208,7 +214,7 @@ func _build_help() -> void:
 	add_child(help_panel)
 
 	var controls := Label.new()
-	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nDash (esquivar) · Q\nInteractuar / bloques · E\nReiniciar sala · R\nMenú de pausa · Esc"
+	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nDash (esquivar) · L\nInteractuar / bloques · E\nReiniciar sala · R\nMenú de pausa · Esc"
 	controls.add_theme_font_size_override("font_size", 18)
 	help_panel.add_child(controls)
 
@@ -241,11 +247,75 @@ func close_help() -> void:
 	help_panel.hide()
 
 
+func _build_boss_bar() -> void:
+	boss_bar_box = VBoxContainer.new()
+	boss_bar_box.position = Vector2((VIEW_W - 480.0) * 0.5, VIEW_H - 56.0)
+	boss_bar_box.size = Vector2(480.0, 44.0)
+	boss_bar_box.add_theme_constant_override("separation", 4)
+	boss_bar_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar_box.visible = false
+	add_child(boss_bar_box)
+
+	boss_title_label = Label.new()
+	boss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_title_label.add_theme_font_size_override("font_size", 15)
+	boss_title_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.54, 1.0))
+	boss_title_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	boss_title_label.add_theme_constant_override("outline_size", 5)
+	boss_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar_box.add_child(boss_title_label)
+
+	boss_bar_bg = PanelContainer.new()
+	boss_bar_bg.custom_minimum_size = Vector2(480.0, 18.0)
+	boss_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.14, 0.05, 0.06, 0.92)
+	st.border_color = Color(0.94, 0.68, 0.30, 1.0)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(4)
+	st.set_content_margin_all(2)
+	boss_bar_bg.add_theme_stylebox_override("panel", st)
+	boss_bar_box.add_child(boss_bar_bg)
+
+	var inner := Control.new()
+	inner.custom_minimum_size = Vector2(472.0, 10.0)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar_bg.add_child(inner)
+
+	boss_bar_fill = ColorRect.new()
+	boss_bar_fill.size = Vector2(472.0, 10.0)
+	boss_bar_fill.color = Color(0.92, 0.34, 0.12, 1.0)
+	boss_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(boss_bar_fill)
+
+
+func _on_boss_bar_changed(visible_flag: bool, title: String, subtitle: String,
+		cur_hp: int, max_hp: int, phase: int) -> void:
+	if boss_bar_box == null:
+		return
+	boss_bar_box.visible = visible_flag
+	if msg_label != null:
+		msg_label.position.y = (VIEW_H - 104.0) if visible_flag else (VIEW_H - 80.0)
+	if not visible_flag:
+		return
+	if boss_title_label != null:
+		boss_title_label.text = "%s  —  %s" % [title, subtitle]
+	if boss_bar_fill != null:
+		var ratio := clampf(float(cur_hp) / float(maxi(max_hp, 1)), 0.0, 1.0)
+		boss_bar_fill.size.x = 472.0 * ratio
+		if phase == 1:
+			boss_bar_fill.color = Color(0.88, 0.38, 0.14, 1.0)
+		elif phase == 2:
+			boss_bar_fill.color = Color(1.0, 0.56, 0.12, 1.0)
+		else:
+			boss_bar_fill.color = Color(1.0, 0.24, 0.16, 1.0)
+
+
 # --- DEV: botones de navegacion rapida entre salas (borrar junto con DEV_ROOM_NAV) ---
 func _build_dev_room_nav() -> void:
 	var row := HBoxContainer.new()
-	row.position = Vector2(210, VIEW_H - 29)
-	row.size = Vector2(540, 26)
+	row.position = Vector2(180, VIEW_H - 29)
+	row.size = Vector2(600, 26)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	add_child(row)
