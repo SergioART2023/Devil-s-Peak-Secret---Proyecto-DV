@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/spike_gate.tscn" id="8_gate"]
 [ext_resource type="PackedScene" path="res://scenes/objects/arrow_switch.tscn" id="9_switch"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/rail_v.png" id="10_rail"]
+[ext_resource type="PackedScene" path="res://scenes/objects/breakable_jar.tscn" id="jar_scene"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
 texture = ExtResource("2_gtiles")
@@ -492,3 +493,24 @@ color = Color(0.95, 0.85, 0.45, 1)
 energy = 1.2
 texture = SubResource("GradientTexture2D_light")
 texture_scale = 2.0
+
+[node name="Jars" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Jar_A1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(144, 176)
+
+[node name="Jar_A2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(176, 176)
+
+[node name="Jar_A3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(176, 208)
+
+[node name="Jar_B1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(720, 208)
+
+[node name="Jar_B2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(752, 208)
+
+[node name="Jar_B3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(752, 240)

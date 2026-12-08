@@ -246,7 +246,7 @@ func _attack() -> void:
 	state = State.ATTACK
 	velocity = Vector2.ZERO
 	_sword_hit.clear()
-	sword_hitbox.position = Vector2(facing) * float(Room.TILE)
+	sword_hitbox.position = Vector2(facing) * 24.0
 	sword_shape.set_deferred("disabled", false)
 
 	var attack_anim: StringName = ANIM_ATTACK.get(facing, &"Attack Down_right")
@@ -272,6 +272,9 @@ func _on_sword_body_entered(body: Node) -> void:
 	if body is Enemy and not _sword_hit.has(body.get_instance_id()):
 		_sword_hit[body.get_instance_id()] = true
 		body.take_damage(1, global_position)
+	elif body is BreakableJar and not _sword_hit.has(body.get_instance_id()):
+		_sword_hit[body.get_instance_id()] = true
+		body.shatter()
 
 
 func _on_sword_area_entered(area: Area2D) -> void:
@@ -279,6 +282,11 @@ func _on_sword_area_entered(area: Area2D) -> void:
 	if enemy != null and not _sword_hit.has(enemy.get_instance_id()):
 		_sword_hit[enemy.get_instance_id()] = true
 		enemy.take_damage(1, global_position)
+		return
+	var jar := area.get_parent() as BreakableJar
+	if jar != null and not _sword_hit.has(jar.get_instance_id()):
+		_sword_hit[jar.get_instance_id()] = true
+		jar.shatter()
 
 
 func _shoot() -> void:

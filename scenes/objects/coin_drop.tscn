@@ -1,0 +1,60 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/coin_drop.gd" id="1_coin"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/coin.png" id="2_tex"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_pick"]
+radius = 12.0
+
+[sub_resource type="Gradient" id="Gradient_sparkle"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(1, 1, 0.88, 1, 1, 0.84, 0.25, 0.9, 1, 0.72, 0.1, 0)
+
+[sub_resource type="Gradient" id="Gradient_light"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]
+gradient = SubResource("Gradient_light")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[node name="CoinDrop" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_coin")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -4)
+scale = Vector2(1.25, 1.25)
+texture = ExtResource("2_tex")
+hframes = 6
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_pick")
+
+[node name="Sparkles" type="CPUParticles2D" parent="."]
+position = Vector2(0, -4)
+amount = 6
+lifetime = 0.65
+randomness = 0.4
+emission_shape = 1
+emission_sphere_radius = 8.0
+direction = Vector2(0, -1)
+spread = 65.0
+gravity = Vector2(0, -14)
+initial_velocity_min = 6.0
+initial_velocity_max = 16.0
+scale_amount_min = 1.5
+scale_amount_max = 2.6
+color_ramp = SubResource("Gradient_sparkle")
+
+[node name="GlowLight" type="PointLight2D" parent="."]
+position = Vector2(0, -4)
+color = Color(1, 0.84, 0.28, 1)
+energy = 0.55
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 0.9

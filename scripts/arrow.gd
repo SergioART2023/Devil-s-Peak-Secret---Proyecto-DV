@@ -30,6 +30,10 @@ func _on_body_entered(body: Node) -> void:
 		_hit = true
 		body.take_damage(1, global_position - direction * 8.0)
 		queue_free()
+	elif body is BreakableJar:
+		_hit = true
+		body.shatter()
+		queue_free()
 	elif body is StaticBody2D:
 		_hit = true
 		queue_free()
@@ -47,4 +51,10 @@ func _on_area_entered(area: Area2D) -> void:
 		if not enemy.dead:
 			_hit = true
 			enemy.take_damage(1, global_position - direction * 8.0)
+			queue_free()
+	elif area.get_parent() is BreakableJar:
+		var jar := area.get_parent() as BreakableJar
+		if not jar.broken:
+			_hit = true
+			jar.shatter()
 			queue_free()

@@ -22,6 +22,8 @@ const KEY_GAP := 2
 const ITEM_SLOT_W := ITEM_ICON_SIZE + KEY_GAP + KEY_ICON_SIZE
 const ITEM_GAP := 6
 const HEARTS_TEX := preload("res://assets/sprites/ui/hearts.png")
+const JACOBO_HEAD_TEX := preload("res://assets/sprites/ui/jacobo_head.png")
+const COIN_TEX := preload("res://assets/sprites/items/coin.png")
 const SWORD_TEX := preload("res://assets/sprites/items/sword.png")
 const BOW_TEX := preload("res://assets/sprites/items/bow.png")
 const BUTTON_J_TEX := preload("res://assets/sprites/items/buttonj.png")
@@ -29,12 +31,17 @@ const BUTTON_K_TEX := preload("res://assets/sprites/items/buttonk.png")
 const LOSE_SCREEN_TEX := preload("res://assets/ui/losescreen.png")
 
 var hearts: HeartsRow
+var lives_box: HBoxContainer
+var lives_label: Label
+var coins_box: HBoxContainer
+var coins_label: Label
 var items: ItemsRow
 var fade: ColorRect
 var msg_label: Label
 var title_label: Label
 var death_tint: ColorRect
 var over_panel: Control
+var over_hint_label: Label
 var pause_panel: Control
 var pause_resume_btn: Button
 var help_button: Button
@@ -42,6 +49,7 @@ var help_panel: PanelContainer
 var _msg_tween: Tween
 var _title_tween: Tween
 var _over_tween: Tween
+var _coin_tween: Tween
 
 
 class HeartsRow extends Control:
@@ -79,6 +87,8 @@ func _ready() -> void:
 	hearts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hearts)
 
+	_build_lives_and_coins()
+
 	items = ItemsRow.new()
 	items.size = Vector2(ITEM_SLOT_W, 2 * ITEM_ICON_SIZE + ITEM_GAP)
 	items.position = Vector2(VIEW_W - ITEM_MARGIN - items.size.x, ITEM_MARGIN)
@@ -104,9 +114,71 @@ func _ready() -> void:
 	add_child(fade)
 
 	Game.hp_changed.connect(_on_hp_changed)
+	Game.lives_changed.connect(_on_lives_changed)
+	Game.coins_changed.connect(_on_coins_changed)
 	Game.inventory_changed.connect(items.queue_redraw)
 	Game.message_requested.connect(show_message)
 	_on_hp_changed(Game.hp, Game.MAX_HP)
+	_on_lives_changed(Game.lives)
+	if coins_label != null:
+		coins_label.text = str(Game.coins)
+
+
+func _build_lives_and_coins() -> void:
+	# Contador de vidas con la carita de Jacobo al lado de los corazones
+	lives_box = HBoxContainer.new()
+	lives_box.position = Vector2(HUD_MARGIN + (Game.MAX_HP / 2) * 34 + 12, HUD_MARGIN - 2)
+	lives_box.add_theme_constant_override("separation", 4)
+	lives_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(lives_box)
+
+	var head_icon := TextureRect.new()
+	head_icon.texture = JACOBO_HEAD_TEX
+	head_icon.custom_minimum_size = Vector2(34, 34)
+	head_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	head_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	head_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lives_box.add_child(head_icon)
+
+	lives_label = Label.new()
+	lives_label.text = "×%d" % Game.lives
+	lives_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lives_label.add_theme_font_size_override("font_size", 20)
+	lives_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.84, 1.0))
+	lives_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	lives_label.add_theme_constant_override("outline_size", 5)
+	lives_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lives_box.add_child(lives_label)
+
+	# Contador de monedas acumuladas
+	coins_box = HBoxContainer.new()
+	coins_box.position = Vector2(lives_box.position.x + 84, HUD_MARGIN + 2)
+	coins_box.add_theme_constant_override("separation", 5)
+	coins_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(coins_box)
+
+	var coin_atlas := AtlasTexture.new()
+	coin_atlas.atlas = COIN_TEX
+	coin_atlas.region = Rect2(0, 0, 16, 16)
+	var coin_icon := TextureRect.new()
+	coin_icon.texture = coin_atlas
+	coin_icon.custom_minimum_size = Vector2(26, 26)
+	coin_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	coin_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	coin_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coins_box.add_child(coin_icon)
+
+	coins_label = Label.new()
+	coins_label.text = str(Game.coins)
+	coins_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coins_label.add_theme_font_size_override("font_size", 20)
+	coins_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34, 1.0))
+	coins_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	coins_label.add_theme_constant_override("outline_size", 5)
+	coins_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coins_box.add_child(coins_label)
 
 
 func _build_help() -> void:
@@ -223,9 +295,10 @@ func _build_game_over() -> void:
 	s.position = Vector2(0, VIEW_H - 48)
 	s.size = Vector2(VIEW_W, 40)
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	s.add_theme_font_size_override("font_size", 24)
+	s.add_theme_font_size_override("font_size", 22)
 	s.add_theme_color_override("font_outline_color", Color.BLACK)
 	s.add_theme_constant_override("outline_size", 6)
+	over_hint_label = s
 	over_panel.add_child(s)
 
 
@@ -315,6 +388,23 @@ func _on_hp_changed(hp: int, _max_hp: int) -> void:
 	hearts.queue_redraw()
 
 
+func _on_lives_changed(lives: int) -> void:
+	if lives_label != null:
+		lives_label.text = "×%d" % lives
+
+
+func _on_coins_changed(amount: int) -> void:
+	if coins_label != null:
+		coins_label.text = str(amount)
+	if coins_box != null:
+		if _coin_tween:
+			_coin_tween.kill()
+		coins_box.pivot_offset = Vector2(14.0, 14.0)
+		coins_box.scale = Vector2(1.24, 1.24)
+		_coin_tween = create_tween()
+		_coin_tween.tween_property(coins_box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK)
+
+
 func show_message(text: String, seconds: float = 3.0) -> void:
 	if _msg_tween:
 		_msg_tween.kill()
@@ -338,12 +428,19 @@ func show_room_title(text: String) -> void:
 	_title_tween.tween_property(title_label, "modulate:a", 0.0, 0.6)
 
 
-func show_game_over(visible_flag: bool) -> void:
+func show_game_over(visible_flag: bool, lives_left: int = 1) -> void:
 	if _over_tween:
 		_over_tween.kill()
 	help_button.visible = not visible_flag
 	if visible_flag:
 		close_help()
+		if over_hint_label != null:
+			if lives_left > 1:
+				over_hint_label.text = "Te quedan %d vidas · Presiona ENTER para reintentar la sala" % lives_left
+			elif lives_left == 1:
+				over_hint_label.text = "Te queda 1 vida · Presiona ENTER para reintentar la sala"
+			else:
+				over_hint_label.text = "Sin vidas · ENTER para nuevo juego · ESC para menú"
 		death_tint.color = Color(0.58, 0.05, 0.05, 0.0)
 		death_tint.visible = true
 		over_panel.modulate = Color(1.0, 0.28, 0.24, 0.0)

@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/assets/assets-all.png" id="5_cassets"]
 [ext_resource type="PackedScene" path="res://scenes/objects/side_door.tscn" id="6_sdoor"]
 [ext_resource type="PackedScene" path="res://scenes/objects/fire_particles.tscn" id="fire_particles"]
+[ext_resource type="PackedScene" path="res://scenes/objects/breakable_jar.tscn" id="jar_scene"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
 texture = ExtResource("2_gtiles")
@@ -475,3 +476,24 @@ color = Color(1, 0.64, 0.28, 1)
 energy = 0.9
 texture = SubResource("GradientTexture2D_light")
 texture_scale = 1.2
+
+[node name="Jars" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Jar_A1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(208, 112)
+
+[node name="Jar_A2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(240, 112)
+
+[node name="Jar_A3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(208, 144)
+
+[node name="Jar_B1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(784, 304)
+
+[node name="Jar_B2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(816, 304)
+
+[node name="Jar_B3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(816, 336)

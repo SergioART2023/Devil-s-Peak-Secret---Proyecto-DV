@@ -3,20 +3,26 @@ extends Node
 ## Guarda vida, inventario y el progreso de las salas; tambien registra las acciones de entrada.
 
 signal hp_changed(hp: int, max_hp: int)
+signal lives_changed(lives: int)
+signal coins_changed(coins: int)
 signal inventory_changed
 signal message_requested(text: String, seconds: float)
 signal item_collected(item_id: String)
 
-const MAX_HP := 6   # 3 corazones (cada corazon = 2 puntos)
+const MAX_HP := 6         # 3 corazones (cada corazon = 2 puntos)
+const INITIAL_LIVES := 3  # vidas iniciales de Jacobo
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 const SCENE_ENDING := "res://scenes/ui/ending.tscn"
 
 var hp: int = MAX_HP
+var lives: int = INITIAL_LIVES
+var coins: int = 0
 var inventory: Dictionary = {"sword": false, "bow": false, "emerald": false}
 var cleared_rooms: Dictionary = {}   # salas de combate ya superadas
 var solved_rooms: Dictionary = {}    # salas de puzzle ya resueltas
 var taken_items: Dictionary = {}     # objetos ya recogidos ("sala:col,fila")
+var broken_jars: Dictionary = {}     # jarrones ya rotos ("sala:nombre")
 var room_states: Dictionary = {}     # estado persistente detallado por sala (bloques, lava tapada, totems, antorcha...)
 var start_room: String = "temple"
 var start_spawn: String = "a"
@@ -33,10 +39,13 @@ func _ready() -> void:
 
 func reset_run() -> void:
 	hp = MAX_HP
+	lives = INITIAL_LIVES
+	coins = 0
 	inventory = {"sword": false, "bow": false, "emerald": false}
 	cleared_rooms.clear()
 	solved_rooms.clear()
 	taken_items.clear()
+	broken_jars.clear()
 	room_states.clear()
 	start_room = "temple"
 	start_spawn = "a"
@@ -47,7 +56,33 @@ func reset_run() -> void:
 		inventory["sword"] = idx >= 2
 		inventory["bow"] = idx >= 4
 	hp_changed.emit(hp, MAX_HP)
+	lives_changed.emit(lives)
+	coins_changed.emit(coins)
 	inventory_changed.emit()
+
+
+func lose_life() -> int:
+	lives = maxi(lives - 1, 0)
+	lives_changed.emit(lives)
+	return lives
+
+
+func add_life(amount: int = 1) -> void:
+	lives += amount
+	lives_changed.emit(lives)
+
+
+func add_coins(amount: int = 1) -> void:
+	coins += amount
+	coins_changed.emit(coins)
+
+
+func spend_coins(amount: int) -> bool:
+	if coins < amount:
+		return false
+	coins -= amount
+	coins_changed.emit(coins)
+	return true
 
 
 func has_item(id: String) -> bool:

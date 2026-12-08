@@ -146,7 +146,8 @@ func _fall_sequence() -> void:
 
 func _on_player_died() -> void:
 	transitioning = true
-	hud.show_game_over(true)
+	var remaining := Game.lose_life()
+	hud.show_game_over(true, remaining)
 	await get_tree().create_timer(0.95).timeout
 	if player.state == Player.State.DEAD:
 		game_over = true
@@ -154,15 +155,24 @@ func _on_player_died() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if game_over and event.is_action_pressed("ui_accept"):
-		game_over = false
-		hud.show_game_over(false)
-		Game.hp = Game.MAX_HP
-		Game.hp_changed.emit(Game.hp, Game.MAX_HP)
-		_load_room(current_room_id, current_spawn, false)
-	elif event.is_action_pressed("pause") and not transitioning and not game_over:
+	if game_over:
+		if event.is_action_pressed("ui_accept"):
+			game_over = false
+			hud.show_game_over(false)
+			if Game.lives > 0:
+				Game.hp = Game.MAX_HP
+				Game.hp_changed.emit(Game.hp, Game.MAX_HP)
+				_load_room(current_room_id, current_spawn, false)
+			else:
+				Game.reset_run()
+				Game.change_scene(Game.SCENE_GAME)
+		elif Game.lives <= 0 and event.is_action_pressed("pause"):
+			game_over = false
+			hud.show_game_over(false)
+			Game.change_scene(Game.SCENE_MENU)
+	elif event.is_action_pressed("pause") and not transitioning:
 		_set_paused(not is_paused)
-	elif event.is_action_pressed("restart_room") and not transitioning and not game_over and not is_paused:
+	elif event.is_action_pressed("restart_room") and not transitioning and not is_paused:
 		if not Game.solved_rooms.has(current_room_id):
 			Game.room_states.erase(current_room_id)
 		_load_room(current_room_id, current_spawn, false)   # util si un bloque queda atascado

@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/rune_totem.tscn" id="13_totem"]
 [ext_resource type="Texture2D" path="res://assets/sprites/tiles/seal_orb.png" id="14_orb"]
 [ext_resource type="PackedScene" path="res://scenes/objects/torch_stand.tscn" id="15_torch"]
+[ext_resource type="PackedScene" path="res://scenes/objects/breakable_jar.tscn" id="jar_scene"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
 texture = ExtResource("1_1ydvn")
@@ -572,3 +573,15 @@ color = Color(1, 0.62, 0.28, 1)
 energy = 1.25
 texture = SubResource("GradientTexture2D_light")
 texture_scale = 1.5
+
+[node name="Jars" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Jar_1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(752, 112)
+
+[node name="Jar_2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(784, 112)
+
+[node name="Jar_3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(784, 144)

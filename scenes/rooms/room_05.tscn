@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" uid="uid://dyx81ywww4dyf" path="res://scenes/objects/side_door.tscn" id="7_sdoor"]
 [ext_resource type="PackedScene" path="res://scenes/objects/boulder_spawner.tscn" id="8_chute"]
 [ext_resource type="PackedScene" uid="uid://bfhcfeub1ymg" path="res://scenes/objects/pickup.tscn" id="9_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/breakable_jar.tscn" id="jar_scene"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
 texture = ExtResource("2_gtiles")
@@ -378,3 +379,25 @@ color = Color(1, 0.38, 0.1, 1)
 energy = 1.35
 texture = SubResource("GradientTexture2D_light")
 texture_scale = 1.8
+
+[node name="Jars" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Jar_A1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(144, 208)
+
+[node name="Jar_A2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(176, 208)
+
+[node name="Jar_A3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(144, 240)
+
+[node name="Jar_B1" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(784, 208)
+
+[node name="Jar_B2" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(816, 208)
+
+[node name="Jar_B3" parent="Entities/Jars" instance=ExtResource("jar_scene")]
+position = Vector2(816, 240)
+coin_count = 3

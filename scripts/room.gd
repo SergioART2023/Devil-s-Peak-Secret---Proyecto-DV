@@ -13,6 +13,7 @@ const DOOR_SCENE := preload("res://scenes/objects/door.tscn")
 const BLOCK_SCENE := preload("res://scenes/objects/block.tscn")
 const PICKUP_SCENE := preload("res://scenes/objects/pickup.tscn")
 const SWITCH_SCENE := preload("res://scenes/objects/arrow_switch.tscn")
+const COIN_DROP_SCENE := preload("res://scenes/objects/coin_drop.tscn")
 const SLIME_SCENE := preload("res://scenes/enemies/fire_slime.tscn")
 const TIKI_SCENE := preload("res://scenes/enemies/tiki_shooter.tscn")
 
@@ -59,6 +60,8 @@ var totem_orbs: Array = []           # Orbes de progreso frente a la compuerta
 var torch_stand: TorchStand = null
 var filled_lava_cells: Array[Vector2i] = []
 var dropped_torch_positions: Array[Vector2] = []
+var jars: Array = []                   # Array de BreakableJar
+var active_coins: Array = []           # Monedas en el suelo pendientes de recoger
 var _requires_torch := false
 var switches: Array = []
 var enemy_spawns: Array = []         # {"cell": Vector2i, "kind": String}
@@ -127,12 +130,20 @@ func block_at(c: Vector2i) -> Block:
 	return null
 
 
+func jar_at(c: Vector2i) -> BreakableJar:
+	for item in jars:
+		var j := item as BreakableJar
+		if j != null and is_instance_valid(j) and not j.broken and pos_to_cell(j.position) == c:
+			return j
+	return null
+
+
 ## Casilla en la que el jugador puede estar (usado al halar bloques).
 func is_cell_walkable(c: Vector2i) -> bool:
 	var ch := char_at(c)
 	if ch in ["#", "~", "g", "S"] or ch.is_valid_int():
 		return false
-	return block_at(c) == null
+	return block_at(c) == null and jar_at(c) == null
 
 
 ## Casilla a la que puede moverse un bloque. La lava SI se permite (el bloque la tapa).
@@ -140,7 +151,7 @@ func can_block_enter(c: Vector2i, ignore_player: bool = false) -> bool:
 	var ch := char_at(c)
 	if ch in ["#", "g", "S", "P", "A"] or ch.is_valid_int():
 		return false
-	if block_at(c) != null:
+	if block_at(c) != null or jar_at(c) != null:
 		return false
 	if not ignore_player and player != null and pos_to_cell(player.global_position) == c:
 		return false
@@ -392,6 +403,21 @@ func _setup_manual_scene() -> void:
 			b.set_lit(on_plate)
 			blocks.append(b)
 			block_idx += 1
+		elif child is BreakableJar:
+			_register_jar(child as BreakableJar)
+
+	# Jarrones agrupados dentro de Entities/Jars
+	var jars_node := entities.get_node_or_null("Jars")
+	if jars_node != null:
+		for child in jars_node.get_children():
+			if child is BreakableJar:
+				_register_jar(child as BreakableJar)
+
+	# Restaurar monedas que quedaron en el suelo sin recoger al salir de la sala
+	var saved_coins: Array = saved_state.get("dropped_coins", [])
+	for cp_item in saved_coins:
+		var cp: Vector2 = cp_item
+		spawn_coin(cp, cp, false)
 
 	# Puntos de aparicion de enemigos para salas manuales de combate
 	if not Game.cleared_rooms.has(room_id) and has_node("EnemySpawns"):
@@ -608,8 +634,41 @@ func save_room_state() -> void:
 		st["torch_has_item"] = stand_has_torch
 	if not dropped_torch_positions.is_empty():
 		st["dropped_torches"] = dropped_torch_positions.duplicate()
-	if not st.is_empty():
+	var coin_positions: Array[Vector2] = []
+	for item in active_coins:
+		var cd := item as CoinDrop
+		if cd != null and is_instance_valid(cd):
+			coin_positions.append(cd.global_position)
+	if not coin_positions.is_empty():
+		st["dropped_coins"] = coin_positions
+	if st.is_empty():
+		Game.room_states.erase(room_id)
+	else:
 		Game.room_states[room_id] = st
+
+
+func _register_jar(jar: BreakableJar) -> void:
+	jar.room = self
+	jar.jar_key = "%s:%s" % [room_id, String(jar.name)]
+	jars.append(jar)
+	if Game.broken_jars.has(jar.jar_key):
+		jar.set_broken_instant()
+
+
+func spawn_coin(origin: Vector2, landing: Vector2, launch: bool = true) -> CoinDrop:
+	var coin: CoinDrop = COIN_DROP_SCENE.instantiate()
+	coin.collected.connect(_on_coin_collected)
+	entities.add_child(coin)
+	active_coins.append(coin)
+	if launch:
+		coin.launch_from(origin, landing)
+	else:
+		coin.place_resting(landing)
+	return coin
+
+
+func _on_coin_collected(coin: CoinDrop) -> void:
+	active_coins.erase(coin)
 
 
 # --- Puzzles y puertas ---------------------------------------------------------------------
