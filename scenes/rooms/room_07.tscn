@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/objects/boss_rune.tscn" id="9_rune"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/volcanic_boss.tscn" id="10_boss"]
 [ext_resource type="PackedScene" path="res://scenes/objects/boss_spawn_gate.tscn" id="11_sgate"]
+[ext_resource type="PackedScene" path="res://scenes/objects/fire_particles.tscn" id="12_fire"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
 texture = ExtResource("2_gtiles")
@@ -155,6 +156,54 @@ texture = ExtResource("2_gtiles")
 region_enabled = true
 region_rect = Rect2(32, 32, 32, 32)
 
+[node name="Torch_N1" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(176, 22)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(309, 33, 15, 25)
+
+[node name="FireParticles" parent="FloorDecor/Torch_N1" instance=ExtResource("12_fire")]
+position = Vector2(0, -7)
+amount = 6
+emission_rect_extents = Vector2(2, 1)
+scale_amount_max = 2.0
+
+[node name="Torch_N2" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(336, 22)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(309, 33, 15, 25)
+
+[node name="FireParticles" parent="FloorDecor/Torch_N2" instance=ExtResource("12_fire")]
+position = Vector2(0, -7)
+amount = 6
+emission_rect_extents = Vector2(2, 1)
+scale_amount_max = 2.0
+
+[node name="Torch_N3" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(624, 22)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(309, 33, 15, 25)
+
+[node name="FireParticles" parent="FloorDecor/Torch_N3" instance=ExtResource("12_fire")]
+position = Vector2(0, -7)
+amount = 6
+emission_rect_extents = Vector2(2, 1)
+scale_amount_max = 2.0
+
+[node name="Torch_N4" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(784, 22)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(309, 33, 15, 25)
+
+[node name="FireParticles" parent="FloorDecor/Torch_N4" instance=ExtResource("12_fire")]
+position = Vector2(0, -7)
+amount = 6
+emission_rect_extents = Vector2(2, 1)
+scale_amount_max = 2.0
+
 [node name="Structures" type="Node2D" parent="."]
 
 [node name="Exit_Room06" parent="Structures" instance=ExtResource("7_sdoor")]
@@ -274,6 +323,9 @@ texture = ExtResource("6_cassets")
 region_enabled = true
 region_rect = Rect2(260, 42, 32, 46)
 
+[node name="FireParticles" parent="Entities/Obstacles/Brazier_LTop/Sprite2D" instance=ExtResource("12_fire")]
+position = Vector2(0, -6)
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_LTop"]
 shape = SubResource("RectangleShape2D_rock")
 
@@ -286,6 +338,9 @@ position = Vector2(0, -8)
 texture = ExtResource("6_cassets")
 region_enabled = true
 region_rect = Rect2(260, 42, 32, 46)
+
+[node name="FireParticles" parent="Entities/Obstacles/Brazier_LBot/Sprite2D" instance=ExtResource("12_fire")]
+position = Vector2(0, -6)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_LBot"]
 shape = SubResource("RectangleShape2D_rock")
@@ -300,6 +355,9 @@ texture = ExtResource("6_cassets")
 region_enabled = true
 region_rect = Rect2(260, 42, 32, 46)
 
+[node name="FireParticles" parent="Entities/Obstacles/Brazier_RTop/Sprite2D" instance=ExtResource("12_fire")]
+position = Vector2(0, -6)
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_RTop"]
 shape = SubResource("RectangleShape2D_rock")
 
@@ -313,6 +371,9 @@ texture = ExtResource("6_cassets")
 region_enabled = true
 region_rect = Rect2(260, 42, 32, 46)
 
+[node name="FireParticles" parent="Entities/Obstacles/Brazier_RBot/Sprite2D" instance=ExtResource("12_fire")]
+position = Vector2(0, -6)
+
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_RBot"]
 shape = SubResource("RectangleShape2D_rock")
 
@@ -321,44 +382,100 @@ shape = SubResource("RectangleShape2D_rock")
 [node name="CanvasModulate" type="CanvasModulate" parent="Lighting"]
 color = Color(0.32, 0.24, 0.22, 1)
 
-[node name="Light_Caldera" type="PointLight2D" parent="Lighting"]
-position = Vector2(480, 108)
-color = Color(1.0, 0.42, 0.12, 1)
-energy = 1.65
-texture = SubResource("GradientTexture2D_light")
-texture_scale = 4.0
-
 [node name="Light_ArenaCenter" type="PointLight2D" parent="Lighting"]
 position = Vector2(480, 312)
 color = Color(1.0, 0.56, 0.24, 1)
-energy = 1.25
+energy = 1.15
 texture = SubResource("GradientTexture2D_light")
 texture_scale = 4.2
 
-[node name="Light_LeftDoor" type="PointLight2D" parent="Lighting"]
-position = Vector2(64, 272)
+[node name="Light_BrazierLT" type="PointLight2D" parent="Lighting"]
+position = Vector2(48, 220)
 color = Color(1.0, 0.58, 0.24, 1)
-energy = 1.15
+energy = 1.05
 texture = SubResource("GradientTexture2D_light")
-texture_scale = 2.0
+texture_scale = 1.65
 
-[node name="Light_RightDoor" type="PointLight2D" parent="Lighting"]
-position = Vector2(896, 272)
+[node name="Light_BrazierLB" type="PointLight2D" parent="Lighting"]
+position = Vector2(48, 308)
 color = Color(1.0, 0.58, 0.24, 1)
-energy = 1.15
+energy = 1.05
 texture = SubResource("GradientTexture2D_light")
-texture_scale = 2.0
+texture_scale = 1.65
+
+[node name="Light_BrazierRT" type="PointLight2D" parent="Lighting"]
+position = Vector2(912, 220)
+color = Color(1.0, 0.58, 0.24, 1)
+energy = 1.05
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.65
+
+[node name="Light_BrazierRB" type="PointLight2D" parent="Lighting"]
+position = Vector2(912, 308)
+color = Color(1.0, 0.58, 0.24, 1)
+energy = 1.05
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.65
+
+[node name="Light_TorchN1" type="PointLight2D" parent="Lighting"]
+position = Vector2(176, 22)
+color = Color(1.0, 0.62, 0.26, 1)
+energy = 1.0
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.5
+
+[node name="Light_TorchN2" type="PointLight2D" parent="Lighting"]
+position = Vector2(336, 22)
+color = Color(1.0, 0.62, 0.26, 1)
+energy = 1.0
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.5
+
+[node name="Light_TorchN3" type="PointLight2D" parent="Lighting"]
+position = Vector2(624, 22)
+color = Color(1.0, 0.62, 0.26, 1)
+energy = 1.0
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.5
+
+[node name="Light_TorchN4" type="PointLight2D" parent="Lighting"]
+position = Vector2(784, 22)
+color = Color(1.0, 0.62, 0.26, 1)
+energy = 1.0
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.5
+
+[node name="Light_LavaNW" type="PointLight2D" parent="Lighting"]
+position = Vector2(176, 108)
+color = Color(1.0, 0.4, 0.1, 1)
+energy = 1.45
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.6
+
+[node name="Light_LavaNC" type="PointLight2D" parent="Lighting"]
+position = Vector2(480, 148)
+color = Color(1.0, 0.4, 0.1, 1)
+energy = 1.45
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.5
+
+[node name="Light_LavaNE" type="PointLight2D" parent="Lighting"]
+position = Vector2(784, 108)
+color = Color(1.0, 0.4, 0.1, 1)
+energy = 1.45
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.6
 
 [node name="Light_LavaBL" type="PointLight2D" parent="Lighting"]
 position = Vector2(64, 448)
 color = Color(1.0, 0.38, 0.1, 1)
-energy = 1.3
+energy = 1.35
 texture = SubResource("GradientTexture2D_light")
-texture_scale = 1.8
+texture_scale = 1.9
 
 [node name="Light_LavaBR" type="PointLight2D" parent="Lighting"]
 position = Vector2(896, 448)
 color = Color(1.0, 0.38, 0.1, 1)
-energy = 1.3
+energy = 1.35
 texture = SubResource("GradientTexture2D_light")
-texture_scale = 1.8
+texture_scale = 1.9

@@ -1718,29 +1718,40 @@ func _on_boss_died(_enemy: Enemy) -> void:
 		for d in doors[key]:
 			d.set_open(true, true)
 	_apply_boss_blackout(true)
-	Game.show_message("La luz del volcán se apaga... Un haz dorado guía a Jacobo hacia las profundidades.", 5.0)
+	Game.show_message("Ignis-Kael ha caído. El santuario queda en calma y un haz dorado ilumina el camino hacia la puerta.", 5.0)
 
 
 func _apply_boss_blackout(animate: bool) -> void:
-	# 1) Apagar todas las luces del santuario y oscurecer la sala por completo
+	# 1) Atenuar suavemente la iluminacion: luces tenues en antorchas/braseros y lava, sin oscurecer en exceso
 	var lighting := get_node_or_null("Lighting")
 	if lighting != null:
 		for child in lighting.get_children():
 			if child is PointLight2D:
 				var pl := child as PointLight2D
+				var lname := String(pl.name)
+				var target_energy: float = 0.0
+				var target_col: Color = pl.color
+				if lname.begins_with("Light_Lava"):
+					target_energy = 0.85
+					target_col = Color(1.0, 0.38, 0.10, 1.0)
+				elif lname.begins_with("Light_Torch") or lname.begins_with("Light_Brazier"):
+					target_energy = 0.65
+					target_col = Color(1.0, 0.56, 0.24, 1.0)
 				if animate:
-					var tw := create_tween()
-					tw.tween_property(pl, "energy", 0.0, 1.35).set_trans(Tween.TRANS_SINE)
+					var tw := create_tween().set_parallel(true)
+					tw.tween_property(pl, "energy", target_energy, 1.35).set_trans(Tween.TRANS_SINE)
+					tw.tween_property(pl, "color", target_col, 1.35).set_trans(Tween.TRANS_SINE)
 				else:
-					pl.energy = 0.0
+					pl.energy = target_energy
+					pl.color = target_col
 			elif child is CanvasModulate:
 				var cm := child as CanvasModulate
-				var dark_col := Color(0.03, 0.03, 0.05, 1.0)
+				var calm_col := Color(0.16, 0.13, 0.16, 1.0)
 				if animate:
 					var tw := create_tween()
-					tw.tween_property(cm, "color", dark_col, 1.45).set_trans(Tween.TRANS_SINE)
+					tw.tween_property(cm, "color", calm_col, 1.45).set_trans(Tween.TRANS_SINE)
 				else:
-					cm.color = dark_col
+					cm.color = calm_col
 
 	# 2) Crear un haz de luz dorado que guia desde el centro hacia la puerta este de la mazmorra
 	if has_node("VictoryBeam"):
