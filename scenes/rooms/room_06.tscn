@@ -1,0 +1,489 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
+[ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/tiles/ground-tiles-32x32.png" id="2_gtiles"]
+[ext_resource type="Texture2D" path="res://assets/sprites/tiles/lava_anim.png" id="3_lava"]
+[ext_resource type="Texture2D" path="res://assets/environments/volcanoe_tileset_and_assets/volcanoe_assets.png" id="4_vassets"]
+[ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/assets/stones.png" id="5_stones"]
+[ext_resource type="Texture2D" path="res://assets/environments/basic caves and dungeons 32x32 standard - v1.0/assets/assets-all.png" id="6_cassets"]
+[ext_resource type="PackedScene" path="res://scenes/objects/side_door.tscn" id="7_sdoor"]
+[ext_resource type="PackedScene" path="res://scenes/objects/spike_gate.tscn" id="8_gate"]
+[ext_resource type="PackedScene" path="res://scenes/objects/frost_crystal.tscn" id="9_crystal"]
+[ext_resource type="PackedScene" path="res://scenes/objects/upgrade_bench.tscn" id="10_bench"]
+[ext_resource type="PackedScene" path="res://scenes/objects/breakable_jar.tscn" id="11_jar"]
+[ext_resource type="PackedScene" path="res://scenes/objects/pickup.tscn" id="12_pickup"]
+[ext_resource type="PackedScene" path="res://scenes/objects/frost_mirror.tscn" id="13_mirror"]
+[ext_resource type="Texture2D" path="res://assets/sprites/objects/frost_emitter.png" id="14_emitter"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ground"]
+texture = ExtResource("2_gtiles")
+texture_region_size = Vector2i(32, 32)
+1:1/0 = 0
+0:4/0 = 0
+1:4/0 = 0
+2:4/0 = 0
+0:5/0 = 0
+2:5/0 = 0
+4:5/0 = 0
+0:6/0 = 0
+1:6/0 = 0
+2:6/0 = 0
+5:6/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_lava"]
+texture = ExtResource("3_lava")
+texture_region_size = Vector2i(32, 32)
+0:0/animation_columns = 8
+0:0/animation_speed = 2.5
+0:0/animation_frame_0/duration = 1.0
+0:0/animation_frame_1/duration = 1.0
+0:0/animation_frame_2/duration = 1.0
+0:0/animation_frame_3/duration = 1.0
+0:0/animation_frame_4/duration = 1.0
+0:0/animation_frame_5/duration = 1.0
+0:0/animation_frame_6/duration = 1.0
+0:0/animation_frame_7/duration = 1.0
+0:0/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_room06"]
+tile_size = Vector2i(32, 32)
+sources/0 = SubResource("TileSetAtlasSource_ground")
+sources/1 = SubResource("TileSetAtlasSource_lava")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pillar"]
+size = Vector2(30, 28)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_divN"]
+size = Vector2(30, 190)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_divS"]
+size = Vector2(30, 158)
+
+[sub_resource type="Gradient" id="Gradient_light"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]
+gradient = SubResource("Gradient_light")
+width = 160
+height = 160
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[node name="Room06" type="Node2D"]
+script = ExtResource("1_room")
+
+[node name="TileMapLayer" type="TileMapLayer" parent="."]
+z_index = -2
+tile_map_data = PackedByteArray("AAAAAAAAAAAAAAQAAAAAAAEAAAAAAAUAAAAAAAIAAAAAAAUAAAAAAAMAAAAAAAUAAAAAAAQAAAAAAAUAAAAAAAUAAAAAAAUAAAAAAAYAAAAAAAUAAAAAAAcAAAAAAAUAAAAAAAgAAAAAAAUAAAAAAAkAAAAAAAUAAAAAAAoAAAAAAAUAAAAAAAsAAAAAAAUAAAAAAAwAAAAAAAUAAAAAAA0AAAAAAAUAAAAAAA4AAAAAAAUAAAAAAA8AAAAAAAYAAAABAAAAAAABAAQAAAABAAEAAAABAAEAAAABAAIAAAABAAEAAAABAAMAAAABAAEAAAABAAQAAAABAAEAAAABAAUAAAAFAAYAAAABAAYAAAABAAEAAAABAAcAAAABAAEAAAABAAgAAAABAAEAAAABAAkAAAABAAEAAAABAAoAAAABAAEAAAABAAsAAAABAAEAAAABAAwAAAABAAEAAAABAA0AAAABAAEAAAABAA4AAAABAAEAAAABAA8AAAABAAYAAAACAAAAAAABAAQAAAACAAEAAAABAAEAAAACAAIAAAAFAAYAAAACAAMAAAABAAEAAAACAAQAAAABAAEAAAACAAUAAAABAAEAAAACAAYAAAABAAEAAAACAAcAAAABAAEAAAACAAgAAAABAAEAAAACAAkAAAABAAEAAAACAAoAAAABAAEAAAACAAsAAAABAAEAAAACAAwAAAABAAEAAAACAA0AAAAEAAUAAAACAA4AAAABAAEAAAACAA8AAAABAAYAAAADAAAAAAABAAQAAAADAAEAAAABAAEAAAADAAIAAAABAAEAAAADAAMAAAABAAEAAAADAAQAAAABAAEAAAADAAUAAAABAAEAAAADAAYAAAABAAEAAAADAAcAAAABAAEAAAADAAgAAAABAAEAAAADAAkAAAABAAEAAAADAAoAAAAEAAUAAAADAAsAAAABAAEAAAADAAwAAAABAAEAAAADAA0AAAABAAEAAAADAA4AAAABAAEAAAADAA8AAAABAAYAAAAEAAAAAAABAAQAAAAEAAEAAAABAAEAAAAEAAIAAAABAAEAAAAEAAMAAAABAAEAAAAEAAQAAAABAAEAAAAEAAUAAAABAAEAAAAEAAYAAAABAAEAAAAEAAcAAAAEAAUAAAAEAAgAAAABAAEAAAAEAAkAAAABAAEAAAAEAAoAAAABAAEAAAAEAAsAAAABAAEAAAAEAAwAAAABAAEAAAAEAA0AAAABAAEAAAAEAA4AAAABAAEAAAAEAA8AAAABAAYAAAAFAAAAAAABAAQAAAAFAAEAAAABAAEAAAAFAAIAAAABAAEAAAAFAAMAAAABAAEAAAAFAAQAAAAEAAUAAAAFAAUAAAABAAEAAAAFAAYAAAABAAEAAAAFAAcAAAABAAEAAAAFAAgAAAABAAEAAAAFAAkAAAABAAEAAAAFAAoAAAABAAEAAAAFAAsAAAABAAEAAAAFAAwAAAAFAAYAAAAFAA0AAAABAAEAAAAFAA4AAAABAAEAAAAFAA8AAAABAAYAAAAGAAAAAAABAAQAAAAGAAEAAAAEAAUAAAAGAAIAAAABAAEAAAAGAAMAAAABAAEAAAAGAAQAAAABAAEAAAAGAAUAAAABAAEAAAAGAAYAAAABAAEAAAAGAAcAAAABAAEAAAAGAAgAAAABAAEAAAAGAAkAAAAFAAYAAAAGAAoAAAABAAEAAAAGAAsAAAABAAEAAAAGAAwAAAABAAEAAAAGAA0AAAABAAEAAAAGAA4AAAABAAEAAAAGAA8AAAABAAYAAAAHAAAAAAABAAQAAAAHAAEAAAABAAEAAAAHAAIAAAABAAEAAAAHAAMAAAABAAEAAAAHAAQAAAABAAEAAAAHAAUAAAABAAEAAAAHAAYAAAAFAAYAAAAHAAcAAAABAAEAAAAHAAgAAAABAAEAAAAHAAkAAAABAAEAAAAHAAoAAAABAAEAAAAHAAsAAAABAAEAAAAHAAwAAAABAAEAAAAHAA0AAAABAAEAAAAHAA4AAAABAAEAAAAHAA8AAAABAAYAAAAIAAAAAAABAAQAAAAIAAEAAAABAAEAAAAIAAIAAAABAAEAAAAIAAMAAAAFAAYAAAAIAAQAAAABAAEAAAAIAAUAAAABAAEAAAAIAAYAAAABAAEAAAAIAAcAAAABAAEAAAAIAAgAAAABAAEAAAAIAAkAAAABAAEAAAAIAAoAAAABAAEAAAAIAAsAAAABAAEAAAAIAAwAAAABAAEAAAAIAA0AAAABAAEAAAAIAA4AAAAEAAUAAAAIAA8AAAABAAYAAAAJAAAAAAABAAQAAAAJAAEAAAABAAEAAAAJAAIAAAABAAEAAAAJAAMAAAABAAEAAAAJAAQAAAABAAEAAAAJAAUAAAABAAEAAAAJAAYAAAABAAEAAAAJAAcAAAABAAEAAAAJAAgAAAABAAEAAAAJAAkAAAABAAEAAAAJAAoAAAABAAEAAAAJAAsAAAAEAAUAAAAJAAwAAAABAAEAAAAJAA0AAAABAAEAAAAJAA4AAAABAAEAAAAJAA8AAAABAAYAAAAKAAAAAAABAAQAAAAKAAEAAAABAAEAAAAKAAIAAAABAAEAAAAKAAMAAAABAAEAAAAKAAQAAAABAAEAAAAKAAUAAAABAAEAAAAKAAYAAAABAAEAAAAKAAcAAAABAAEAAAAKAAgAAAAEAAUAAAAKAAkAAAABAAEAAAAKAAoAAAABAAEAAAAKAAsAAAABAAEAAAAKAAwAAAABAAEAAAAKAA0AAAABAAEAAAAKAA4AAAABAAEAAAAKAA8AAAABAAYAAAALAAAAAAABAAQAAAALAAEAAAABAAEAAAALAAIAAAABAAEAAAALAAMAAAABAAEAAAALAAQAAAABAAEAAAALAAUAAAAEAAUAAAALAAYAAAABAAEAAAALAAcAAAABAAEAAAALAAgAAAABAAEAAAALAAkAAAABAAEAAAALAAoAAAABAAEAAAALAAsAAAABAAEAAAALAAwAAAABAAEAAAALAA0AAAAFAAYAAAALAA4AAAABAAEAAAALAA8AAAABAAYAAAAMAAAAAAABAAQAAAAMAAEAAQAAAAAAAAAMAAIAAQAAAAAAAAAMAAMAAQAAAAAAAAAMAAQAAAABAAEAAAAMAAUAAAABAAEAAAAMAAYAAAABAAEAAAAMAAcAAAABAAEAAAAMAAgAAAABAAEAAAAMAAkAAAABAAEAAAAMAAoAAAAFAAYAAAAMAAsAAAABAAEAAAAMAAwAAQAAAAAAAAAMAA0AAQAAAAAAAAAMAA4AAQAAAAAAAAAMAA8AAAABAAYAAAANAAAAAAABAAQAAAANAAEAAQAAAAAAAAANAAIAAAABAAEAAAANAAMAAQAAAAAAAAANAAQAAAABAAEAAAANAAUAAAABAAEAAAANAAYAAAABAAEAAAANAAcAAAAFAAYAAAANAAgAAAABAAEAAAANAAkAAAABAAEAAAANAAoAAAABAAEAAAANAAsAAAABAAEAAAANAAwAAQAAAAAAAAANAA0AAAABAAEAAAANAA4AAQAAAAAAAAANAA8AAAABAAYAAAAOAAAAAAABAAQAAAAOAAEAAQAAAAAAAAAOAAIAAQAAAAAAAAAOAAMAAQAAAAAAAAAOAAQAAAAFAAYAAAAOAAUAAAABAAEAAAAOAAYAAAABAAEAAAAOAAcAAAABAAEAAAAOAAgAAAABAAEAAAAOAAkAAAABAAEAAAAOAAoAAAABAAEAAAAOAAsAAAABAAEAAAAOAAwAAQAAAAAAAAAOAA0AAQAAAAAAAAAOAA4AAQAAAAAAAAAOAA8AAAABAAYAAAAPAAAAAAABAAQAAAAPAAEAAAAAAAUAAAAPAAIAAAAAAAUAAAAPAAMAAAAAAAUAAAAPAAQAAAAAAAUAAAAPAAUAAAAAAAUAAAAPAAYAAAABAAYAAAAPAAcAAAABAAEAAAAPAAgAAAABAAEAAAAPAAkAAAABAAEAAAAPAAoAAAABAAQAAAAPAAsAAAAAAAUAAAAPAAwAAAAAAAUAAAAPAA0AAAAAAAUAAAAPAA4AAAAAAAUAAAAPAA8AAAABAAYAAAAQAAAAAAABAAQAAAAQAAEAAAABAAEAAAAQAAIAAAABAAEAAAAQAAMAAAABAAEAAAAQAAQAAAABAAEAAAAQAAUAAAABAAEAAAAQAAYAAAABAAEAAAAQAAcAAAABAAEAAAAQAAgAAAABAAEAAAAQAAkAAAAEAAUAAAAQAAoAAAABAAEAAAAQAAsAAAABAAEAAAAQAAwAAAABAAEAAAAQAA0AAAABAAEAAAAQAA4AAAABAAEAAAAQAA8AAAABAAYAAAARAAAAAAABAAQAAAARAAEAAAABAAEAAAARAAIAAAABAAEAAAARAAMAAAABAAEAAAARAAQAAAABAAEAAAARAAUAAAABAAEAAAARAAYAAAAEAAUAAAARAAcAAAABAAEAAAARAAgAAAABAAEAAAARAAkAAAABAAEAAAARAAoAAAABAAEAAAARAAsAAAABAAEAAAARAAwAAAABAAEAAAARAA0AAAABAAEAAAARAA4AAAAFAAYAAAARAA8AAAABAAYAAAASAAAAAAABAAQAAAASAAEAAAABAAEAAAASAAIAAAABAAEAAAASAAMAAAAEAAUAAAASAAQAAAABAAEAAAASAAUAAAABAAEAAAASAAYAAAABAAEAAAASAAcAAAABAAEAAAASAAgAAAABAAEAAAASAAkAAAABAAEAAAASAAoAAAABAAEAAAASAAsAAAAFAAYAAAASAAwAAAABAAEAAAASAA0AAAABAAEAAAASAA4AAAABAAEAAAASAA8AAAABAAYAAAATAAAAAAABAAQAAAATAAEAAAABAAEAAAATAAIAAAABAAEAAAATAAMAAAABAAEAAAATAAQAAAABAAEAAAATAAUAAAABAAEAAAATAAYAAAABAAEAAAATAAcAAAABAAEAAAATAAgAAAAFAAYAAAATAAkAAAABAAEAAAATAAoAAAABAAEAAAATAAsAAAABAAEAAAATAAwAAAABAAEAAAATAA0AAAABAAEAAAATAA4AAAABAAEAAAATAA8AAAABAAYAAAAUAAAAAAABAAQAAAAUAAEAAAABAAEAAAAUAAIAAAABAAEAAAAUAAMAAAABAAEAAAAUAAQAAAABAAEAAAAUAAUAAAAFAAYAAAAUAAYAAAABAAEAAAAUAAcAAAABAAEAAAAUAAgAAAABAAEAAAAUAAkAAAABAAEAAAAUAAoAAAABAAEAAAAUAAsAAAABAAEAAAAUAAwAAAABAAEAAAAUAA0AAAABAAEAAAAUAA4AAAABAAEAAAAUAA8AAAABAAYAAAAVAAAAAAABAAQAAAAVAAEAAAABAAEAAAAVAAIAAAAFAAYAAAAVAAMAAAABAAEAAAAVAAQAAAABAAEAAAAVAAUAAAABAAEAAAAVAAYAAAABAAEAAAAVAAcAAAABAAEAAAAVAAgAAAABAAEAAAAVAAkAAAABAAEAAAAVAAoAAAABAAEAAAAVAAsAAAABAAEAAAAVAAwAAAABAAEAAAAVAA0AAAAEAAUAAAAVAA4AAAABAAEAAAAVAA8AAAABAAYAAAAWAAAAAAABAAQAAAAWAAEAAAABAAEAAAAWAAIAAAABAAEAAAAWAAMAAAABAAEAAAAWAAQAAAABAAEAAAAWAAUAAAABAAEAAAAWAAYAAAABAAEAAAAWAAcAAAABAAEAAAAWAAgAAAABAAEAAAAWAAkAAAABAAEAAAAWAAoAAAAEAAUAAAAWAAsAAAABAAEAAAAWAAwAAAABAAEAAAAWAA0AAAABAAEAAAAWAA4AAAABAAEAAAAWAA8AAAABAAYAAAAXAAAAAAABAAQAAAAXAAEAAAABAAEAAAAXAAIAAAABAAEAAAAXAAMAAAABAAEAAAAXAAQAAAABAAEAAAAXAAUAAAABAAEAAAAXAAYAAAABAAEAAAAXAAcAAAAEAAUAAAAXAAgAAAABAAEAAAAXAAkAAAABAAEAAAAXAAoAAAABAAEAAAAXAAsAAAABAAEAAAAXAAwAAAABAAEAAAAXAA0AAAABAAEAAAAXAA4AAAABAAEAAAAXAA8AAAABAAYAAAAYAAAAAAABAAQAAAAYAAEAAAABAAEAAAAYAAIAAAABAAEAAAAYAAMAAAABAAEAAAAYAAQAAAAEAAUAAAAYAAUAAAABAAEAAAAYAAYAAAABAAEAAAAYAAcAAAABAAEAAAAYAAgAAAABAAEAAAAYAAkAAAABAAEAAAAYAAoAAAABAAEAAAAYAAsAAAABAAEAAAAYAAwAAAAFAAYAAAAYAA0AAAABAAEAAAAYAA4AAAABAAEAAAAYAA8AAAABAAYAAAAZAAAAAAABAAQAAAAZAAEAAAAEAAUAAAAZAAIAAAABAAEAAAAZAAMAAAABAAEAAAAZAAQAAAABAAEAAAAZAAUAAAABAAEAAAAZAAYAAAABAAEAAAAZAAcAAAABAAEAAAAZAAgAAAABAAEAAAAZAAkAAAAFAAYAAAAZAAoAAAABAAEAAAAZAAsAAAABAAEAAAAZAAwAAAABAAEAAAAZAA0AAAABAAEAAAAZAA4AAAABAAEAAAAZAA8AAAABAAYAAAAaAAAAAAABAAQAAAAaAAEAAAABAAEAAAAaAAIAAAABAAEAAAAaAAMAAAABAAEAAAAaAAQAAAABAAEAAAAaAAUAAAABAAEAAAAaAAYAAAAFAAYAAAAaAAcAAAABAAEAAAAaAAgAAAABAAEAAAAaAAkAAAABAAEAAAAaAAoAAAABAAEAAAAaAAsAAAABAAEAAAAaAAwAAAABAAEAAAAaAA0AAAABAAEAAAAaAA4AAAABAAEAAAAaAA8AAAABAAYAAAAbAAAAAAABAAQAAAAbAAEAAQAAAAAAAAAbAAIAAAABAAEAAAAbAAMAAAAFAAYAAAAbAAQAAAABAAEAAAAbAAUAAAABAAEAAAAbAAYAAAABAAEAAAAbAAcAAAABAAEAAAAbAAgAAAABAAEAAAAbAAkAAAABAAEAAAAbAAoAAAABAAEAAAAbAAsAAAABAAEAAAAbAAwAAAABAAEAAAAbAA0AAAABAAEAAAAbAA4AAQAAAAAAAAAbAA8AAAABAAYAAAAcAAAAAAABAAQAAAAcAAEAAQAAAAAAAAAcAAIAAQAAAAAAAAAcAAMAAAABAAEAAAAcAAQAAAABAAEAAAAcAAUAAAABAAEAAAAcAAYAAAABAAEAAAAcAAcAAAABAAEAAAAcAAgAAAABAAEAAAAcAAkAAAABAAEAAAAcAAoAAAABAAEAAAAcAAsAAAAEAAUAAAAcAAwAAAABAAEAAAAcAA0AAQAAAAAAAAAcAA4AAQAAAAAAAAAcAA8AAAABAAYAAAAdAAAAAAACAAQAAAAdAAEAAAACAAUAAAAdAAIAAAACAAUAAAAdAAMAAAACAAUAAAAdAAQAAAACAAUAAAAdAAUAAAACAAUAAAAdAAYAAAACAAUAAAAdAAcAAAACAAUAAAAdAAgAAAACAAUAAAAdAAkAAAACAAUAAAAdAAoAAAACAAUAAAAdAAsAAAACAAUAAAAdAAwAAAACAAUAAAAdAA0AAAACAAUAAAAdAA4AAAACAAUAAAAdAA8AAAACAAYAAAA=")
+tile_set = SubResource("TileSet_room06")
+
+[node name="FloorDecor" type="Node2D" parent="."]
+z_index = -2
+
+[node name="ForgePad" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.62, 0.84, 0.96, 0.85)
+position = Vector2(336, 272)
+scale = Vector2(1.4, 1.3)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Path_Gate" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.76, 0.72, 0.72, 0.76)
+position = Vector2(496, 272)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Path_E1" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.82, 0.66, 0.60, 0.72)
+position = Vector2(640, 272)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Path_E2" type="Sprite2D" parent="FloorDecor"]
+modulate = Color(0.82, 0.66, 0.60, 0.72)
+position = Vector2(816, 272)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(481, 257, 62, 62)
+
+[node name="Skull_E1" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(692, 412)
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(199, 10, 19, 18)
+
+[node name="Ribs_E1" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(760, 124)
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(227, 11, 27, 18)
+
+[node name="DoorFloor_Left" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(22, 260)
+scale = Vector2(0.625, 1.25)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="DoorFloor_Right" type="Sprite2D" parent="FloorDecor"]
+position = Vector2(938, 260)
+scale = Vector2(0.625, 1.25)
+texture = ExtResource("2_gtiles")
+region_enabled = true
+region_rect = Rect2(32, 32, 32, 32)
+
+[node name="Structures" type="Node2D" parent="."]
+
+[node name="Exit_Room05" parent="Structures" instance=ExtResource("7_sdoor")]
+position = Vector2(12, 270)
+scale = Vector2(-1, 1)
+exit_key = "1"
+
+[node name="Exit_DemoEnd" parent="Structures" instance=ExtResource("7_sdoor")]
+position = Vector2(948, 270)
+exit_key = "2"
+
+[node name="Gate_Top" parent="Structures" instance=ExtResource("8_gate")]
+position = Vector2(496, 240)
+kind = "gate"
+
+[node name="Gate_Mid" parent="Structures" instance=ExtResource("8_gate")]
+position = Vector2(496, 272)
+kind = "gate"
+
+[node name="Gate_Bot" parent="Structures" instance=ExtResource("8_gate")]
+position = Vector2(496, 304)
+kind = "gate"
+
+[node name="BeamEmitter" type="StaticBody2D" parent="Structures"]
+position = Vector2(240, 48)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Structures/BeamEmitter"]
+texture_filter = 1
+texture = ExtResource("14_emitter")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Structures/BeamEmitter"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="EmitterLight" type="PointLight2D" parent="Structures/BeamEmitter"]
+color = Color(0.45, 0.9, 1, 1)
+energy = 1.45
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.5
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="a" type="Marker2D" parent="Spawns"]
+position = Vector2(80, 272)
+
+[node name="b" type="Marker2D" parent="Spawns"]
+position = Vector2(880, 272)
+
+[node name="EnemySpawns" type="Node2D" parent="."]
+
+[node name="LavaHound1" type="Marker2D" parent="EnemySpawns"]
+position = Vector2(720, 176)
+
+[node name="LavaHound2" type="Marker2D" parent="EnemySpawns"]
+position = Vector2(720, 352)
+
+[node name="Entities" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="UpgradeBench" parent="Entities" instance=ExtResource("10_bench")]
+position = Vector2(336, 272)
+
+[node name="Mirrors" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="M1_NC" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(240, 80)
+mode = 1
+solved_mode = 1
+
+[node name="M2_NE" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(432, 80)
+mode = 0
+solved_mode = 1
+
+[node name="M3_EM" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(432, 176)
+mode = 1
+solved_mode = 0
+
+[node name="M4_CM" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(208, 176)
+mode = 1
+solved_mode = 0
+
+[node name="M5_CW" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(208, 272)
+mode = 1
+solved_mode = 0
+
+[node name="M6_W" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(144, 272)
+mode = 1
+solved_mode = 0
+
+[node name="M7_SW" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(144, 432)
+mode = 0
+solved_mode = 1
+
+[node name="M8_SE" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(432, 432)
+mode = 1
+solved_mode = 0
+
+[node name="M9_EB" parent="Entities/Mirrors" instance=ExtResource("13_mirror")]
+position = Vector2(432, 272)
+mode = 0
+solved_mode = 1
+
+[node name="Condensers" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Condenser_N" parent="Entities/Condensers" instance=ExtResource("9_crystal")]
+position = Vector2(336, 80)
+is_condenser = true
+
+[node name="Condenser_S" parent="Entities/Condensers" instance=ExtResource("9_crystal")]
+position = Vector2(304, 432)
+is_condenser = true
+
+[node name="Jars" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Jar_1" parent="Entities/Jars" instance=ExtResource("11_jar")]
+position = Vector2(80, 336)
+coin_count = 3
+
+[node name="Jar_2" parent="Entities/Jars" instance=ExtResource("11_jar")]
+position = Vector2(112, 336)
+coin_count = 3
+
+[node name="Jar_3" parent="Entities/Jars" instance=ExtResource("11_jar")]
+position = Vector2(80, 368)
+coin_count = 3
+
+[node name="Jar_4" parent="Entities/Jars" instance=ExtResource("11_jar")]
+position = Vector2(112, 368)
+coin_count = 3
+
+[node name="Heart_East" parent="Entities" instance=ExtResource("12_pickup")]
+position = Vector2(720, 80)
+item_id = "heart"
+
+[node name="Obstacles" type="Node2D" parent="Entities"]
+y_sort_enabled = true
+
+[node name="Rock_WBlockE" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(432, 208)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Rock_WBlockE"]
+texture_filter = 1
+position = Vector2(0, 1)
+texture = ExtResource("4_vassets")
+region_enabled = true
+region_rect = Rect2(96, 5, 31, 27)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Rock_WBlockE"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="DividerWall_North" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(496, 128)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/DividerWall_North"]
+shape = SubResource("RectangleShape2D_divN")
+
+[node name="DividerWall_South" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(496, 400)
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/DividerWall_South"]
+shape = SubResource("RectangleShape2D_divS")
+
+[node name="Pillar_GateN" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(496, 208)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Pillar_GateN"]
+position = Vector2(0, -28)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(432, 14, 32, 91)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Pillar_GateN"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Pillar_GateS" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(496, 336)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Pillar_GateS"]
+position = Vector2(0, -28)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(432, 126, 32, 91)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Pillar_GateS"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Pillar_ENW" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(624, 144)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Pillar_ENW"]
+position = Vector2(0, -28)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(432, 14, 32, 91)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Pillar_ENW"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Pillar_ENE" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(816, 144)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Pillar_ENE"]
+position = Vector2(0, -28)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(432, 126, 32, 91)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Pillar_ENE"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Pillar_ESW" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(624, 368)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Pillar_ESW"]
+position = Vector2(0, -28)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(432, 126, 32, 91)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Pillar_ESW"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Pillar_ESE" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(816, 368)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Pillar_ESE"]
+position = Vector2(0, -28)
+texture = ExtResource("5_stones")
+region_enabled = true
+region_rect = Rect2(432, 14, 32, 91)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Pillar_ESE"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Brazier_LTop" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(48, 192)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_LTop"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_LTop"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Brazier_LBot" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(48, 320)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_LBot"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_LBot"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Brazier_RTop" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(912, 192)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_RTop"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_RTop"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Brazier_RBot" type="StaticBody2D" parent="Entities/Obstacles"]
+position = Vector2(912, 320)
+collision_mask = 0
+
+[node name="Sprite2D" type="Sprite2D" parent="Entities/Obstacles/Brazier_RBot"]
+position = Vector2(0, -8)
+texture = ExtResource("6_cassets")
+region_enabled = true
+region_rect = Rect2(260, 42, 32, 46)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Entities/Obstacles/Brazier_RBot"]
+shape = SubResource("RectangleShape2D_pillar")
+
+[node name="Lighting" type="Node2D" parent="."]
+
+[node name="CanvasModulate" type="CanvasModulate" parent="Lighting"]
+color = Color(0.30, 0.28, 0.34, 1)
+
+[node name="Light_WestFrost" type="PointLight2D" parent="Lighting"]
+position = Vector2(240, 256)
+color = Color(0.55, 0.84, 1.0, 1)
+energy = 1.15
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 3.5
+
+[node name="Light_LeftDoor" type="PointLight2D" parent="Lighting"]
+position = Vector2(64, 272)
+color = Color(0.85, 0.72, 0.56, 1)
+energy = 1.1
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.0
+
+[node name="Light_MoatN" type="PointLight2D" parent="Lighting"]
+position = Vector2(432, 80)
+color = Color(1.0, 0.44, 0.14, 1)
+energy = 1.15
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.8
+
+[node name="Light_MoatS" type="PointLight2D" parent="Lighting"]
+position = Vector2(432, 432)
+color = Color(1.0, 0.44, 0.14, 1)
+energy = 1.15
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.8
+
+[node name="Light_EastArena" type="PointLight2D" parent="Lighting"]
+position = Vector2(720, 256)
+color = Color(1.0, 0.52, 0.22, 1)
+energy = 1.25
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 3.6
+
+[node name="Light_RightDoor" type="PointLight2D" parent="Lighting"]
+position = Vector2(896, 272)
+color = Color(1.0, 0.58, 0.24, 1)
+energy = 1.2
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 2.0

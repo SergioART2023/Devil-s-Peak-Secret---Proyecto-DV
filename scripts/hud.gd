@@ -11,6 +11,8 @@ signal restart_room_requested
 signal new_game_requested
 signal main_menu_requested
 signal quit_requested
+signal upgrade_requested(upgrade_id: String)
+signal upgrade_closed
 
 const VIEW_W := Room.COLS * Room.TILE
 const VIEW_H := Room.ROWS * Room.TILE
@@ -44,6 +46,11 @@ var over_panel: Control
 var over_hint_label: Label
 var pause_panel: Control
 var pause_resume_btn: Button
+var upgrade_panel: Control
+var upgrade_coins_label: Label
+var upgrade_sword_btn: Button
+var upgrade_bow_btn: Button
+var upgrade_close_btn: Button
 var help_button: Button
 var help_panel: PanelContainer
 var _msg_tween: Tween
@@ -66,13 +73,22 @@ class ItemsRow extends Control:
 	func _draw() -> void:
 		var y := 0.0
 		if Game.has_item("sword"):
-			_draw_item(SWORD_TEX, BUTTON_J_TEX, y)
+			_draw_item(SWORD_TEX, BUTTON_J_TEX, y, Game.has_upgrade("frost_sword"))
 			y += ITEM_ICON_SIZE + ITEM_GAP
 		if Game.has_item("bow"):
-			_draw_item(BOW_TEX, BUTTON_K_TEX, y)
+			_draw_item(BOW_TEX, BUTTON_K_TEX, y, Game.has_upgrade("frost_bow"))
 
-	func _draw_item(texture: Texture2D, key: Texture2D, y: float) -> void:
-		draw_texture_rect(texture, Rect2(0, y, ITEM_ICON_SIZE, ITEM_ICON_SIZE), false)
+	func _draw_item(texture: Texture2D, key: Texture2D, y: float, frosted: bool) -> void:
+		if frosted:
+			var center := Vector2(ITEM_ICON_SIZE * 0.5, y + ITEM_ICON_SIZE * 0.5)
+			draw_circle(center, ITEM_ICON_SIZE * 0.48, Color(0.32, 0.82, 1.0, 0.28))
+			draw_arc(center, ITEM_ICON_SIZE * 0.48, 0.0, TAU, 24, Color(0.70, 0.96, 1.0, 0.78), 2.0)
+		var tint := Color(0.72, 0.96, 1.0, 1.0) if frosted else Color.WHITE
+		draw_texture_rect(texture, Rect2(0, y, ITEM_ICON_SIZE, ITEM_ICON_SIZE), false, tint)
+		if frosted:
+			var d := Vector2(8.0, y + 8.0)
+			var pts := PackedVector2Array([d + Vector2(0, -5), d + Vector2(4, 0), d + Vector2(0, 5), d + Vector2(-4, 0)])
+			draw_colored_polygon(pts, Color(0.78, 0.98, 1.0, 0.95))
 		draw_texture_rect(key, Rect2(ITEM_ICON_SIZE + KEY_GAP,
 			y + (ITEM_ICON_SIZE - KEY_ICON_SIZE) * 0.5, KEY_ICON_SIZE, KEY_ICON_SIZE), false)
 
@@ -106,6 +122,7 @@ func _ready() -> void:
 	_build_help()
 	_build_game_over()
 	_build_pause_menu()
+	_build_upgrade_menu()
 
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
@@ -117,6 +134,8 @@ func _ready() -> void:
 	Game.lives_changed.connect(_on_lives_changed)
 	Game.coins_changed.connect(_on_coins_changed)
 	Game.inventory_changed.connect(items.queue_redraw)
+	Game.upgrades_changed.connect(items.queue_redraw)
+	Game.upgrades_changed.connect(refresh_upgrade_menu)
 	Game.message_requested.connect(show_message)
 	_on_hp_changed(Game.hp, Game.MAX_HP)
 	_on_lives_changed(Game.lives)
@@ -225,8 +244,8 @@ func close_help() -> void:
 # --- DEV: botones de navegacion rapida entre salas (borrar junto con DEV_ROOM_NAV) ---
 func _build_dev_room_nav() -> void:
 	var row := HBoxContainer.new()
-	row.position = Vector2(250, VIEW_H - 29)
-	row.size = Vector2(460, 26)
+	row.position = Vector2(210, VIEW_H - 29)
+	row.size = Vector2(540, 26)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	add_child(row)
@@ -244,14 +263,15 @@ func _build_dev_room_nav() -> void:
 
 	var gear_btn := Button.new()
 	gear_btn.text = "+Gear"
-	gear_btn.tooltip_text = "Equipar espada y arco (DEV)"
+	gear_btn.tooltip_text = "Equipar espada, arco y 20 monedas (DEV)"
 	gear_btn.custom_minimum_size = Vector2(56, 24)
 	gear_btn.focus_mode = Control.FOCUS_NONE
 	gear_btn.add_theme_font_size_override("font_size", 12)
 	gear_btn.pressed.connect(func() -> void:
 		Game.give_item("sword")
 		Game.give_item("bow")
-		Game.show_message("DEV: Espada y arco equipados.", 1.5)
+		Game.add_coins(20)
+		Game.show_message("DEV: Espada, arco y +20 monedas.", 1.5)
 	)
 	row.add_child(gear_btn)
 
@@ -376,11 +396,219 @@ func _build_pause_menu() -> void:
 
 func show_pause(visible_flag: bool) -> void:
 	pause_panel.visible = visible_flag
-	help_button.visible = not visible_flag and not over_panel.visible
+	help_button.visible = not visible_flag and not over_panel.visible and (upgrade_panel == null or not upgrade_panel.visible)
 	if visible_flag:
 		close_help()
 		if pause_resume_btn != null:
 			pause_resume_btn.grab_focus()
+
+
+func _build_upgrade_menu() -> void:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.03, 0.06, 0.11, 0.78)
+	overlay.size = Vector2(VIEW_W, VIEW_H)
+	overlay.visible = false
+	upgrade_panel = overlay
+	add_child(upgrade_panel)
+
+	var card := PanelContainer.new()
+	var card_w := 600.0
+	var card_h := 356.0
+	card.size = Vector2(card_w, card_h)
+	card.position = Vector2((VIEW_W - card_w) * 0.5, (VIEW_H - card_h) * 0.5)
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.08, 0.11, 0.17, 0.97)
+	card_style.border_color = Color(0.45, 0.86, 1.0, 1.0)
+	card_style.set_border_width_all(3)
+	card_style.set_corner_radius_all(12)
+	card_style.set_content_margin_all(18)
+	card.add_theme_stylebox_override("panel", card_style)
+	upgrade_panel.add_child(card)
+
+	var root_box := VBoxContainer.new()
+	root_box.add_theme_constant_override("separation", 12)
+	card.add_child(root_box)
+
+	var title := Label.new()
+	title.text = "MESA DE MEJORAS · FORJA DE HIELO"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.72, 0.95, 1.0, 1.0))
+	title.add_theme_color_override("font_outline_color", Color.BLACK)
+	title.add_theme_constant_override("outline_size", 5)
+	root_box.add_child(title)
+
+	upgrade_coins_label = Label.new()
+	upgrade_coins_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	upgrade_coins_label.add_theme_font_size_override("font_size", 16)
+	upgrade_coins_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.38, 1.0))
+	upgrade_coins_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	upgrade_coins_label.add_theme_constant_override("outline_size", 4)
+	root_box.add_child(upgrade_coins_label)
+
+	var cards_row := HBoxContainer.new()
+	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards_row.add_theme_constant_override("separation", 16)
+	root_box.add_child(cards_row)
+
+	var btn_normal := StyleBoxFlat.new()
+	btn_normal.bg_color = Color(0.12, 0.28, 0.42, 1.0)
+	btn_normal.border_color = Color(0.45, 0.86, 1.0, 1.0)
+	btn_normal.set_border_width_all(2)
+	btn_normal.set_corner_radius_all(8)
+	btn_normal.set_content_margin_all(8)
+	var btn_hover := btn_normal.duplicate() as StyleBoxFlat
+	btn_hover.bg_color = Color(0.18, 0.44, 0.64, 1.0)
+	btn_hover.border_color = Color(0.84, 0.98, 1.0, 1.0)
+	var btn_disabled := btn_normal.duplicate() as StyleBoxFlat
+	btn_disabled.bg_color = Color(0.14, 0.16, 0.22, 0.9)
+	btn_disabled.border_color = Color(0.32, 0.38, 0.46, 0.85)
+
+	upgrade_sword_btn = _make_upgrade_card(
+		cards_row,
+		SWORD_TEX,
+		"Espada de Escarcha",
+		"Imbuye la espada con hielo.\nDeja quemadura de hielo (daño continuo y ralentización).",
+		"frost_sword",
+		btn_normal, btn_hover, btn_disabled
+	)
+	upgrade_bow_btn = _make_upgrade_card(
+		cards_row,
+		BOW_TEX,
+		"Arco de Escarcha",
+		"Imbuye las flechas con cristal.\nAl impactar detonan en una explosión de hielo en área.",
+		"frost_bow",
+		btn_normal, btn_hover, btn_disabled
+	)
+
+	var close_box := HBoxContainer.new()
+	close_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	root_box.add_child(close_box)
+
+	upgrade_close_btn = Button.new()
+	upgrade_close_btn.text = "Cerrar (Esc)"
+	upgrade_close_btn.custom_minimum_size = Vector2(180, 34)
+	upgrade_close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	upgrade_close_btn.add_theme_font_size_override("font_size", 16)
+	upgrade_close_btn.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0, 1.0))
+	var close_style := StyleBoxFlat.new()
+	close_style.bg_color = Color(0.18, 0.14, 0.18, 1.0)
+	close_style.border_color = Color(0.62, 0.72, 0.84, 1.0)
+	close_style.set_border_width_all(2)
+	close_style.set_corner_radius_all(8)
+	var close_hover := close_style.duplicate() as StyleBoxFlat
+	close_hover.bg_color = Color(0.28, 0.22, 0.28, 1.0)
+	upgrade_close_btn.add_theme_stylebox_override("normal", close_style)
+	upgrade_close_btn.add_theme_stylebox_override("hover", close_hover)
+	upgrade_close_btn.add_theme_stylebox_override("pressed", close_hover)
+	upgrade_close_btn.add_theme_stylebox_override("focus", close_hover)
+	upgrade_close_btn.pressed.connect(func() -> void: upgrade_closed.emit())
+	close_box.add_child(upgrade_close_btn)
+
+
+func _make_upgrade_card(parent: Node, tex: Texture2D, title_text: String, desc_text: String,
+		upgrade_id: String, btn_normal: StyleBoxFlat, btn_hover: StyleBoxFlat, btn_disabled: StyleBoxFlat) -> Button:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(266, 206)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.11, 0.16, 0.24, 0.95)
+	st.border_color = Color(0.32, 0.62, 0.84, 0.9)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(10)
+	st.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", st)
+	parent.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	panel.add_child(box)
+
+	var icon_row := HBoxContainer.new()
+	icon_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(icon_row)
+
+	var icon := TextureRect.new()
+	icon.texture = tex
+	icon.modulate = Color(0.72, 0.96, 1.0, 1.0)
+	icon.custom_minimum_size = Vector2(46, 46)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon_row.add_child(icon)
+
+	var title := Label.new()
+	title.text = title_text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", Color(0.84, 0.97, 1.0, 1.0))
+	title.add_theme_color_override("font_outline_color", Color.BLACK)
+	title.add_theme_constant_override("outline_size", 4)
+	box.add_child(title)
+
+	var desc := Label.new()
+	desc.text = desc_text
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.custom_minimum_size = Vector2(234, 58)
+	desc.add_theme_font_size_override("font_size", 13)
+	desc.add_theme_color_override("font_color", Color(0.82, 0.88, 0.95, 1.0))
+	box.add_child(desc)
+
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(220, 36)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", 15)
+	btn.add_theme_color_override("font_color", Color(0.95, 0.99, 1.0, 1.0))
+	btn.add_theme_color_override("font_disabled_color", Color(0.58, 0.66, 0.74, 1.0))
+	btn.add_theme_stylebox_override("normal", btn_normal)
+	btn.add_theme_stylebox_override("hover", btn_hover)
+	btn.add_theme_stylebox_override("pressed", btn_hover)
+	btn.add_theme_stylebox_override("focus", btn_hover)
+	btn.add_theme_stylebox_override("disabled", btn_disabled)
+	btn.pressed.connect(func() -> void: upgrade_requested.emit(upgrade_id))
+	box.add_child(btn)
+	return btn
+
+
+func show_upgrade_menu(visible_flag: bool) -> void:
+	if upgrade_panel == null:
+		return
+	upgrade_panel.visible = visible_flag
+	help_button.visible = not visible_flag and not over_panel.visible and not pause_panel.visible
+	if visible_flag:
+		close_help()
+		refresh_upgrade_menu()
+		if upgrade_sword_btn != null and not upgrade_sword_btn.disabled:
+			upgrade_sword_btn.grab_focus()
+		elif upgrade_bow_btn != null and not upgrade_bow_btn.disabled:
+			upgrade_bow_btn.grab_focus()
+		elif upgrade_close_btn != null:
+			upgrade_close_btn.grab_focus()
+
+
+func refresh_upgrade_menu() -> void:
+	if upgrade_coins_label != null:
+		upgrade_coins_label.text = "Monedas disponibles: %d  (Costo por mejora: %d)" % [Game.coins, Game.UPGRADE_COST]
+	_update_upgrade_button(upgrade_sword_btn, "sword", "frost_sword")
+	_update_upgrade_button(upgrade_bow_btn, "bow", "frost_bow")
+
+
+func _update_upgrade_button(btn: Button, item_id: String, upgrade_id: String) -> void:
+	if btn == null:
+		return
+	if Game.has_upgrade(upgrade_id):
+		btn.text = "✓ Mejorada con Hielo"
+		btn.disabled = true
+	elif not Game.has_item(item_id):
+		btn.text = "Requiere el arma"
+		btn.disabled = true
+	elif Game.coins < Game.UPGRADE_COST:
+		btn.text = "Faltan monedas (%d)" % Game.UPGRADE_COST
+		btn.disabled = true
+	else:
+		btn.text = "Mejorar (%d monedas)" % Game.UPGRADE_COST
+		btn.disabled = false
 
 
 func _on_hp_changed(hp: int, _max_hp: int) -> void:
@@ -396,6 +624,8 @@ func _on_lives_changed(lives: int) -> void:
 func _on_coins_changed(amount: int) -> void:
 	if coins_label != null:
 		coins_label.text = str(amount)
+	if upgrade_panel != null and upgrade_panel.visible:
+		refresh_upgrade_menu()
 	if coins_box != null:
 		if _coin_tween:
 			_coin_tween.kill()

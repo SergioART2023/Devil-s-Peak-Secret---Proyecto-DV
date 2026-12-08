@@ -6,11 +6,13 @@ signal hp_changed(hp: int, max_hp: int)
 signal lives_changed(lives: int)
 signal coins_changed(coins: int)
 signal inventory_changed
+signal upgrades_changed
 signal message_requested(text: String, seconds: float)
 signal item_collected(item_id: String)
 
 const MAX_HP := 6         # 3 corazones (cada corazon = 2 puntos)
 const INITIAL_LIVES := 3  # vidas iniciales de Jacobo
+const UPGRADE_COST := 10  # costo en monedas de cada mejora de hielo
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 const SCENE_ENDING := "res://scenes/ui/ending.tscn"
@@ -19,6 +21,7 @@ var hp: int = MAX_HP
 var lives: int = INITIAL_LIVES
 var coins: int = 0
 var inventory: Dictionary = {"sword": false, "bow": false, "emerald": false}
+var upgrades: Dictionary = {"frost_sword": false, "frost_bow": false}
 var cleared_rooms: Dictionary = {}   # salas de combate ya superadas
 var solved_rooms: Dictionary = {}    # salas de puzzle ya resueltas
 var taken_items: Dictionary = {}     # objetos ya recogidos ("sala:col,fila")
@@ -42,6 +45,7 @@ func reset_run() -> void:
 	lives = INITIAL_LIVES
 	coins = 0
 	inventory = {"sword": false, "bow": false, "emerald": false}
+	upgrades = {"frost_sword": false, "frost_bow": false}
 	cleared_rooms.clear()
 	solved_rooms.clear()
 	taken_items.clear()
@@ -55,10 +59,26 @@ func reset_run() -> void:
 		var idx: int = RoomData.ORDER.find(debug_room)
 		inventory["sword"] = idx >= 2
 		inventory["bow"] = idx >= 4
+		if idx >= 6:
+			coins = 20
 	hp_changed.emit(hp, MAX_HP)
 	lives_changed.emit(lives)
 	coins_changed.emit(coins)
 	inventory_changed.emit()
+	upgrades_changed.emit()
+
+
+func has_upgrade(id: String) -> bool:
+	return bool(upgrades.get(id, false))
+
+
+func has_any_upgrade() -> bool:
+	return has_upgrade("frost_sword") or has_upgrade("frost_bow")
+
+
+func grant_upgrade(id: String) -> void:
+	upgrades[id] = true
+	upgrades_changed.emit()
 
 
 func lose_life() -> int:

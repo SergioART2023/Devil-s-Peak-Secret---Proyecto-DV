@@ -1,0 +1,90 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/frost_mirror.gd" id="1_mirror"]
+[ext_resource type="Texture2D" path="res://assets/sprites/objects/frost_mirror.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(20, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
+size = Vector2(28, 28)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_interact"]
+radius = 28.0
+
+[sub_resource type="Gradient" id="Gradient_light"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]
+gradient = SubResource("Gradient_light")
+width = 96
+height = 96
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_glint"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.95, 1, 1, 1, 0.45, 0.9, 1, 0.9, 0.18, 0.55, 0.95, 0)
+
+[node name="FrostMirror" type="StaticBody2D"]
+collision_layer = 5
+collision_mask = 0
+script = ExtResource("1_mirror")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+texture = ExtResource("2_tex")
+hframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 4)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("RectangleShape2D_hurtbox")
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+shape = SubResource("CircleShape2D_interact")
+
+[node name="PromptLabel" type="Label" parent="."]
+visible = false
+offset_left = -22.0
+offset_top = -30.0
+offset_right = 22.0
+offset_bottom = -12.0
+theme_override_colors/font_color = Color(0.76, 0.96, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+text = "[E]"
+horizontal_alignment = 1
+
+[node name="MirrorLight" type="PointLight2D" parent="."]
+visible = false
+color = Color(0.45, 0.9, 1, 1)
+energy = 1.15
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.15
+
+[node name="GlintParticles" type="CPUParticles2D" parent="."]
+emitting = false
+amount = 10
+lifetime = 0.34
+one_shot = true
+explosiveness = 0.92
+spread = 180.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 28.0
+initial_velocity_max = 72.0
+scale_amount_min = 1.8
+scale_amount_max = 3.2
+color_ramp = SubResource("Gradient_glint")

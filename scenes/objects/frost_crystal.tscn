@@ -1,0 +1,83 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/frost_crystal.gd" id="1_crys"]
+[ext_resource type="Texture2D" path="res://assets/sprites/objects/frost_crystal.png" id="2_tex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(22, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hurtbox"]
+size = Vector2(28, 34)
+
+[sub_resource type="Gradient" id="Gradient_light"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]
+gradient = SubResource("Gradient_light")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_burst"]
+offsets = PackedFloat32Array(0, 0.5, 1)
+colors = PackedColorArray(0.95, 1, 1, 1, 0.42, 0.88, 1, 0.9, 0.16, 0.52, 0.95, 0)
+
+[node name="FrostCrystal" type="StaticBody2D"]
+collision_layer = 5
+collision_mask = 0
+script = ExtResource("1_crys")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1
+position = Vector2(0, -6)
+texture = ExtResource("2_tex")
+hframes = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 5)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -4)
+shape = SubResource("RectangleShape2D_hurtbox")
+
+[node name="OrderLabel" type="Label" parent="."]
+offset_left = -20.0
+offset_top = 10.0
+offset_right = 20.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.76, 0.84, 0.94, 0.95)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "I"
+horizontal_alignment = 1
+
+[node name="CrystalLight" type="PointLight2D" parent="."]
+visible = false
+position = Vector2(0, -6)
+color = Color(0.38, 0.86, 1, 1)
+energy = 1.4
+texture = SubResource("GradientTexture2D_light")
+texture_scale = 1.6
+
+[node name="FrostBurst" type="CPUParticles2D" parent="."]
+position = Vector2(0, -8)
+emitting = false
+amount = 14
+lifetime = 0.45
+one_shot = true
+explosiveness = 0.92
+spread = 180.0
+gravity = Vector2(0, -10)
+initial_velocity_min = 35.0
+initial_velocity_max = 90.0
+scale_amount_min = 2.0
+scale_amount_max = 3.6
+color_ramp = SubResource("Gradient_burst")

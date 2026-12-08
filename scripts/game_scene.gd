@@ -14,6 +14,7 @@ var current_spawn := "a"
 var transitioning := false
 var game_over := false
 var is_paused := false
+var is_upgrade_open := false
 
 
 func _ready() -> void:
@@ -28,6 +29,8 @@ func _ready() -> void:
 	hud.new_game_requested.connect(_on_new_game_requested)
 	hud.main_menu_requested.connect(_on_main_menu_requested)
 	hud.quit_requested.connect(func() -> void: get_tree().quit())
+	hud.upgrade_requested.connect(_on_upgrade_requested)
+	hud.upgrade_closed.connect(func() -> void: _set_upgrade_open(false))
 	hud.set_fade(1.0)
 	_load_room(Game.start_room, Game.start_spawn, false)
 	hud.fade_in(0.6)
@@ -37,8 +40,36 @@ func _set_paused(value: bool) -> void:
 	if is_paused == value:
 		return
 	is_paused = value
-	get_tree().paused = is_paused
+	get_tree().paused = is_paused or is_upgrade_open
 	hud.show_pause(is_paused)
+
+
+func _set_upgrade_open(value: bool) -> void:
+	if is_upgrade_open == value:
+		return
+	is_upgrade_open = value
+	get_tree().paused = is_paused or is_upgrade_open
+	hud.show_upgrade_menu(is_upgrade_open)
+
+
+func _on_upgrade_requested(upgrade_id: String) -> void:
+	if Game.has_upgrade(upgrade_id):
+		return
+	var req_item := "sword" if upgrade_id == "frost_sword" else "bow"
+	if not Game.has_item(req_item):
+		return
+	var first_upgrade := not Game.has_any_upgrade()
+	if not Game.spend_coins(Game.UPGRADE_COST):
+		return
+	Game.grant_upgrade(upgrade_id)
+	var label := "Espada de Escarcha" if upgrade_id == "frost_sword" else "Arco de Escarcha"
+	if first_upgrade:
+		_set_upgrade_open(false)
+		if room != null and is_instance_valid(room):
+			room.on_upgrade_forged(label)
+	else:
+		hud.refresh_upgrade_menu()
+		Game.show_message("¡%s forjada con poder de hielo!" % label, 3.0)
 
 
 func _on_restart_room_requested() -> void:
@@ -62,6 +93,7 @@ func _on_main_menu_requested() -> void:
 func _on_dev_room_requested(id: String) -> void:
 	if transitioning:
 		return
+	_set_upgrade_open(false)
 	_set_paused(false)
 	game_over = false
 	hud.show_game_over(false)
@@ -69,6 +101,7 @@ func _on_dev_room_requested(id: String) -> void:
 
 
 func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
+	_set_upgrade_open(false)
 	if room != null:
 		if save_previous:
 			room.save_room_state()
@@ -90,10 +123,14 @@ func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
 	room.spawn_key = spawn
 	room.player = player
 	room.exit_requested.connect(_on_exit_requested)
+	room.upgrade_bench_requested.connect(func() -> void:
+		if not transitioning and not game_over and not is_paused:
+			_set_upgrade_open(true)
+	)
 	room_holder.add_child(room)
 	player.reset_for_room()
 	hud.close_help()
-	var title: String = RoomData.ROOMS[id]["name"] if id in ["temple", "room_05"] else ""
+	var title: String = RoomData.ROOMS[id]["name"] if id in ["temple", "room_05", "room_06"] else ""
 	hud.show_room_title(title)
 
 
@@ -170,6 +207,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			game_over = false
 			hud.show_game_over(false)
 			Game.change_scene(Game.SCENE_MENU)
+	elif is_upgrade_open:
+		if event.is_action_pressed("pause"):
+			_set_upgrade_open(false)
 	elif event.is_action_pressed("pause") and not transitioning:
 		_set_paused(not is_paused)
 	elif event.is_action_pressed("restart_room") and not transitioning and not is_paused:

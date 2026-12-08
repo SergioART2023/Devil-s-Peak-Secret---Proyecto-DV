@@ -4,6 +4,7 @@ extends Node2D
 ## puertas, compuertas, bloques, placas, interruptores, lava, objetos y combate.
 
 signal exit_requested(target_room: String, target_spawn: String)
+signal upgrade_bench_requested
 
 const TILE := 32
 const COLS := 30
@@ -16,6 +17,7 @@ const SWITCH_SCENE := preload("res://scenes/objects/arrow_switch.tscn")
 const COIN_DROP_SCENE := preload("res://scenes/objects/coin_drop.tscn")
 const SLIME_SCENE := preload("res://scenes/enemies/fire_slime.tscn")
 const TIKI_SCENE := preload("res://scenes/enemies/tiki_shooter.tscn")
+const HOUND_SCENE := preload("res://scenes/enemies/lava_hound.tscn")
 
 const TEX_FLOOR_A := preload("res://assets/sprites/tiles/floor_a.png")
 const TEX_FLOOR_B := preload("res://assets/sprites/tiles/floor_b.png")
@@ -62,6 +64,23 @@ var filled_lava_cells: Array[Vector2i] = []
 var dropped_torch_positions: Array[Vector2] = []
 var jars: Array = []                   # Array de BreakableJar
 var active_coins: Array = []           # Monedas en el suelo pendientes de recoger
+var frost_crystals: Array = []         # Array de FrostCrystal ordenados (I..IV)
+var frost_conduits: Array = []         # Line2D de energia helada entre cristales y mesa
+var crystal_progress := 0
+var frost_mirrors: Array = []          # Array de FrostMirror (puzzle optico)
+var mirror_by_cell: Dictionary = {}    # Vector2i -> FrostMirror
+var frost_condensers: Array = []       # Array de FrostCrystal (is_condenser = true)
+var condenser_by_cell: Dictionary = {} # Vector2i -> FrostCrystal
+var beam_emitter: Node2D = null
+var _beam_aura: Line2D = null
+var _beam_mid: Line2D = null
+var _beam_core: Line2D = null
+var _beam_tip_fx: CPUParticles2D = null
+var _beam_tip_light: PointLight2D = null
+var _beam_clock := 0.0
+var upgrade_bench: UpgradeBench = null
+var forge_gates_open := false
+var _fire_barrier: FireBarrier = null
 var _requires_torch := false
 var switches: Array = []
 var enemy_spawns: Array = []         # {"cell": Vector2i, "kind": String}
@@ -238,7 +257,8 @@ func _setup_manual_scene() -> void:
 					grid[c.y][c.x] = "." if start_open else "g"
 			elif child.kind == "gate":
 				gates.append(child)
-				if not solved and c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
+				var gate_open_init: bool = (Game.has_any_upgrade() or Game.cleared_rooms.has(room_id)) if data["type"] == "forge" else solved
+				if not gate_open_init and c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
 					grid[c.y][c.x] = "g"
 			else:
 				child.entered.connect(_on_door_entered)
@@ -278,6 +298,10 @@ func _setup_manual_scene() -> void:
 			var saved_sw: Dictionary = Game.room_states.get(room_id, {}).get("switch_states", {})
 			child.active = true if solved else bool(saved_sw.get(String(child.name), false))
 			switches.append(child)
+		elif child is UpgradeBench:
+			upgrade_bench = child as UpgradeBench
+			upgrade_bench.set_unlocked(solved, false)
+			upgrade_bench.interacted.connect(func(_b: UpgradeBench) -> void: upgrade_bench_requested.emit())
 
 	# Restaurar antorchas dejadas en el suelo si se guardo estado de la sala
 	var saved_torches: Array = Game.room_states.get(room_id, {}).get("dropped_torches", [])
@@ -405,6 +429,10 @@ func _setup_manual_scene() -> void:
 			block_idx += 1
 		elif child is BreakableJar:
 			_register_jar(child as BreakableJar)
+		elif child is UpgradeBench:
+			upgrade_bench = child as UpgradeBench
+			upgrade_bench.set_unlocked(solved, false)
+			upgrade_bench.interacted.connect(func(_b: UpgradeBench) -> void: upgrade_bench_requested.emit())
 
 	# Jarrones agrupados dentro de Entities/Jars
 	var jars_node := entities.get_node_or_null("Jars")
@@ -419,15 +447,65 @@ func _setup_manual_scene() -> void:
 		var cp: Vector2 = cp_item
 		spawn_coin(cp, cp, false)
 
+	# Cristales de escarcha en secuencia (puzle de la Forja de Hielo)
+	var crystals_node := entities.get_node_or_null("Crystals")
+	if crystals_node != null:
+		for child in crystals_node.get_children():
+			if child is FrostCrystal:
+				var fc := child as FrostCrystal
+				frost_crystals.append(fc)
+				fc.struck.connect(_on_crystal_struck)
+		frost_crystals.sort_custom(func(a: FrostCrystal, b: FrostCrystal) -> bool: return a.order_index < b.order_index)
+		if solved:
+			crystal_progress = frost_crystals.size()
+			for item in frost_crystals:
+				var fc := item as FrostCrystal
+				if fc != null:
+					fc.set_active(true, false)
+					fc.locked = true
+		_build_frost_conduits()
+		_update_frost_conduits()
+
+	# Puzzle optico: emisor de escarcha, espejos rotables y cristales condensadores
+	beam_emitter = structures.get_node_or_null("BeamEmitter") as Node2D
+	var mirrors_node := entities.get_node_or_null("Mirrors")
+	if mirrors_node != null:
+		var saved_mirrors: Dictionary = saved_state.get("mirror_modes", {})
+		for child in mirrors_node.get_children():
+			if child is FrostMirror:
+				var fm := child as FrostMirror
+				frost_mirrors.append(fm)
+				mirror_by_cell[pos_to_cell(fm.position)] = fm
+				fm.rotated.connect(_on_mirror_rotated)
+				if solved:
+					fm.set_mode(fm.solved_mode, false)
+					fm.locked = true
+				elif saved_mirrors.has(String(fm.name)):
+					fm.set_mode(int(saved_mirrors[String(fm.name)]), false)
+	var condensers_node := entities.get_node_or_null("Condensers")
+	if condensers_node != null:
+		for child in condensers_node.get_children():
+			if child is FrostCrystal:
+				var cond := child as FrostCrystal
+				frost_condensers.append(cond)
+				condenser_by_cell[pos_to_cell(cond.position)] = cond
+
 	# Puntos de aparicion de enemigos para salas manuales de combate
 	if not Game.cleared_rooms.has(room_id) and has_node("EnemySpawns"):
 		for marker in $EnemySpawns.get_children():
 			if marker is Node2D:
 				var mname := String(marker.name).to_lower()
-				var kind := "k" if mname.begins_with("tiki") else "m"
+				var kind := "m"
+				if mname.begins_with("tiki"):
+					kind = "k"
+				elif mname.contains("hound"):
+					kind = "h"
 				enemy_spawns.append({"cell": pos_to_cell(marker.position), "kind": kind})
 
 	_build_walls()
+	if beam_emitter != null:
+		_build_frost_beam_nodes()
+		_update_frost_beam(false)
 
 
 func _parse_layout() -> void:
@@ -569,6 +647,17 @@ func _apply_initial_state() -> void:
 	for key in doors:
 		for d in doors[key]:
 			d.set_open(true, false)
+	if data["type"] == "forge":
+		forge_gates_open = Game.has_any_upgrade() or Game.cleared_rooms.has(room_id)
+		for g in gates:
+			g.set_open(forge_gates_open, false)
+		if Game.cleared_rooms.has(room_id):
+			state = State.DONE
+		else:
+			for d in doors.get("2", []):
+				d.set_open(false, false)
+			state = State.WAITING if forge_gates_open else State.IDLE
+		return
 	for g in gates:
 		g.set_open(puzzle_done, false)
 	match data["type"]:
@@ -595,7 +684,8 @@ func _place_player() -> void:
 	player.global_position = pos
 	player.last_safe_pos = pos
 	entities.add_child(player)
-	if state == State.WAITING:
+	var should_spawn_enemies: bool = state == State.WAITING or (data["type"] == "forge" and state == State.IDLE and not Game.cleared_rooms.has(room_id))
+	if should_spawn_enemies:
 		_spawn_enemies()
 	if not puzzle_done and not Game.cleared_rooms.has(room_id) and data.has("hint") and data["hint"] != "":
 		get_tree().create_timer(1.2).timeout.connect(func():
@@ -629,6 +719,13 @@ func save_room_state() -> void:
 			if s != null and is_instance_valid(s):
 				sw[String(s.name)] = s.active
 		st["switch_states"] = sw
+	if not frost_mirrors.is_empty():
+		var mm: Dictionary = {}
+		for item in frost_mirrors:
+			var fm := item as FrostMirror
+			if fm != null and is_instance_valid(fm):
+				mm[String(fm.name)] = fm.mode
+		st["mirror_modes"] = mm
 	if torch_stand != null and is_instance_valid(torch_stand):
 		var stand_has_torch: bool = torch_stand.has_torch or (player != null and player.has_torch)
 		st["torch_has_item"] = stand_has_torch
@@ -730,7 +827,12 @@ func _on_door_entered(exit_key: String) -> void:
 func _spawn_enemies() -> void:
 	enemies_alive = enemy_spawns.size()
 	for s in enemy_spawns:
-		var e: Enemy = (SLIME_SCENE if s["kind"] == "m" else TIKI_SCENE).instantiate()
+		var scene: PackedScene = SLIME_SCENE
+		if s["kind"] == "k":
+			scene = TIKI_SCENE
+		elif s["kind"] == "h":
+			scene = HOUND_SCENE
+		var e: Enemy = scene.instantiate()
 		e.position = cell_to_pos(s["cell"])
 		e.setup(player)
 		e.died.connect(_on_enemy_died)
@@ -746,34 +848,159 @@ func _start_combat() -> void:
 	for key in doors:
 		for d in doors[key]:
 			d.set_open(false)
+	if data["type"] == "forge":
+		_spawn_fire_barrier()
 	if enemies_alive <= 0:
 		_clear_room()
 	else:
-		Game.show_message("¡Derrota a todos los enemigos!")
+		var msg := "¡Una barrera de fuego cierra el paso! ¡Derrota a los Sabuesos de Lava!" if data["type"] == "forge" else "¡Derrota a todos los enemigos!"
+		Game.show_message(msg, 3.6)
+
+
+func _spawn_fire_barrier() -> void:
+	if _fire_barrier != null and is_instance_valid(_fire_barrier):
+		return
+	_fire_barrier = FireBarrier.new()
+	_fire_barrier.position = Vector2(15.0 * TILE + TILE * 0.5, 8.0 * TILE + TILE * 0.5)
+	structures.add_child(_fire_barrier)
+	for gy in [7, 8, 9]:
+		grid[gy][15] = "g"
+
+
+func on_upgrade_forged(upgrade_label: String) -> void:
+	if data["type"] != "forge":
+		Game.show_message("¡%s forjada con poder de hielo!" % upgrade_label, 3.0)
+		return
+	var just_opened := not forge_gates_open
+	forge_gates_open = true
+	for g in gates:
+		g.set_open(true, true)
+		var c := pos_to_cell(g.position)
+		if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
+			grid[c.y][c.x] = "."
+	if state == State.IDLE and not Game.cleared_rooms.has(room_id):
+		state = State.WAITING
+	if just_opened and not Game.cleared_rooms.has(room_id):
+		Game.show_message("¡%s forjada! Las compuertas se abren: cruza para enfrentar a los Sabuesos de Lava." % upgrade_label, 4.0)
+	else:
+		Game.show_message("¡%s forjada con poder de hielo!" % upgrade_label, 3.0)
 
 
 func _on_enemy_died(_enemy: Enemy) -> void:
 	enemies_alive -= 1
-	if enemies_alive <= 0 and state in [State.WAITING, State.COMBAT]:
+	if enemies_alive <= 0 and state in [State.IDLE, State.WAITING, State.COMBAT]:
 		_clear_room()
 
 
 func _clear_room() -> void:
 	state = State.DONE
 	Game.cleared_rooms[room_id] = true
+	if _fire_barrier != null and is_instance_valid(_fire_barrier):
+		_fire_barrier.extinguish()
+		_fire_barrier = null
+		for gy in [7, 8, 9]:
+			grid[gy][15] = "."
 	for key in doors:
 		for d in doors[key]:
 			d.set_open(true)
-	Game.show_message("Sala despejada.")
+	var msg := "¡Sabuesos derrotados! La barrera de fuego se apaga y puedes volver o avanzar." if data["type"] == "forge" else "Sala despejada."
+	Game.show_message(msg, 3.6)
 
 
 # --- Bucle ---------------------------------------------------------------------------------
 func _physics_process(_delta: float) -> void:
-	if state == State.WAITING and player != null \
-			and player.global_position.distance_to(entry_pos) > TILE * 2.0:
-		_start_combat()
+	if state == State.WAITING and player != null:
+		if data["type"] == "forge":
+			if player.global_position.x > 16.25 * TILE:
+				_start_combat()
+		elif player.global_position.distance_to(entry_pos) > TILE * 2.0:
+			_start_combat()
 	if plates.size() > 0 or (not puzzle_done and switches.size() > 0):
 		_check_puzzle()
+
+
+# --- Puzle de cristales de escarcha (Room 06) ----------------------------------------------
+func _build_frost_conduits() -> void:
+	if frost_crystals.is_empty():
+		return
+	var holder := get_node_or_null("FloorDecor") as Node2D
+	if holder == null:
+		holder = Node2D.new()
+		holder.name = "FrostConduits"
+		holder.z_index = -2
+		add_child(holder)
+	var points_nodes: Array[Node2D] = []
+	for item in frost_crystals:
+		var fc := item as FrostCrystal
+		if fc != null:
+			points_nodes.append(fc)
+	if upgrade_bench != null:
+		points_nodes.append(upgrade_bench)
+	for i in range(points_nodes.size() - 1):
+		var a := points_nodes[i]
+		var b := points_nodes[i + 1]
+		var groove := Line2D.new()
+		groove.width = 8.0
+		groove.default_color = Color(0.10, 0.14, 0.22, 0.80)
+		groove.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		groove.end_cap_mode = Line2D.LINE_CAP_ROUND
+		groove.points = PackedVector2Array([a.position, b.position])
+		holder.add_child(groove)
+
+		var glow := Line2D.new()
+		glow.width = 3.5
+		glow.default_color = Color(0.24, 0.42, 0.62, 0.72)
+		glow.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		glow.end_cap_mode = Line2D.LINE_CAP_ROUND
+		glow.points = PackedVector2Array([a.position, b.position])
+		holder.add_child(glow)
+		frost_conduits.append(glow)
+
+
+func _update_frost_conduits() -> void:
+	for i in frost_conduits.size():
+		var line := frost_conduits[i] as Line2D
+		if line == null:
+			continue
+		var lit := crystal_progress > i and (i < frost_crystals.size() - 1 or crystal_progress >= frost_crystals.size())
+		if i < crystal_progress:
+			line.default_color = Color(0.45, 0.92, 1.0, 0.96) if (i < crystal_progress - 1 or crystal_progress >= frost_crystals.size()) else Color(0.32, 0.72, 0.94, 0.78)
+		else:
+			line.default_color = Color(0.20, 0.30, 0.44, 0.65)
+		if lit:
+			line.width = 4.0
+		else:
+			line.width = 3.0
+
+
+func _on_crystal_struck(crystal: FrostCrystal) -> void:
+	if puzzle_done or crystal.locked:
+		return
+	if crystal.order_index == crystal_progress + 1:
+		crystal.set_active(true, true)
+		crystal_progress += 1
+		_update_frost_conduits()
+		if crystal_progress >= frost_crystals.size():
+			puzzle_done = true
+			Game.solved_rooms[room_id] = true
+			for item in frost_crystals:
+				var fc := item as FrostCrystal
+				if fc != null:
+					fc.locked = true
+			if upgrade_bench != null:
+				upgrade_bench.set_unlocked(true, true)
+			Game.show_message("¡Sello de escarcha resuelto! La Mesa de Mejoras está lista (pulsa E).", 4.0)
+		else:
+			Game.show_message("Cristal %d/%d activado." % [crystal_progress, frost_crystals.size()], 1.4)
+	elif not crystal.active:
+		crystal_progress = 0
+		for item in frost_crystals:
+			var fc := item as FrostCrystal
+			if fc != null:
+				fc.set_active(false, false)
+				fc.flash_error()
+		_update_frost_conduits()
+		Game.show_message("¡Orden incorrecto! Activa los cristales del I al IV.", 2.6)
 
 
 func _check_puzzle() -> void:
@@ -1035,7 +1262,157 @@ func _update_totem_visuals(skip_pulse_for: RuneTotem = null) -> void:
 			ol.visible = on
 
 
+# --- Puzzle optico de Rayo de Escarcha y Espejos (Room 06) ---------------------------------
+func _build_frost_beam_nodes() -> void:
+	_beam_aura = Line2D.new()
+	_beam_aura.z_index = 6
+	_beam_aura.width = 12.0
+	_beam_aura.default_color = Color(0.24, 0.78, 1.0, 0.34)
+	_beam_aura.joint_mode = Line2D.LINE_JOINT_ROUND
+	_beam_aura.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_beam_aura.end_cap_mode = Line2D.LINE_CAP_ROUND
+	add_child(_beam_aura)
+
+	_beam_mid = Line2D.new()
+	_beam_mid.z_index = 7
+	_beam_mid.width = 5.4
+	_beam_mid.default_color = Color(0.46, 0.92, 1.0, 0.90)
+	_beam_mid.joint_mode = Line2D.LINE_JOINT_ROUND
+	_beam_mid.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_beam_mid.end_cap_mode = Line2D.LINE_CAP_ROUND
+	add_child(_beam_mid)
+
+	_beam_core = Line2D.new()
+	_beam_core.z_index = 8
+	_beam_core.width = 2.2
+	_beam_core.default_color = Color(0.95, 0.99, 1.0, 1.0)
+	_beam_core.joint_mode = Line2D.LINE_JOINT_ROUND
+	_beam_core.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	_beam_core.end_cap_mode = Line2D.LINE_CAP_ROUND
+	add_child(_beam_core)
+
+	_beam_tip_fx = CPUParticles2D.new()
+	_beam_tip_fx.z_index = 9
+	_beam_tip_fx.amount = 10
+	_beam_tip_fx.lifetime = 0.36
+	_beam_tip_fx.spread = 180.0
+	_beam_tip_fx.gravity = Vector2.ZERO
+	_beam_tip_fx.initial_velocity_min = 18.0
+	_beam_tip_fx.initial_velocity_max = 52.0
+	_beam_tip_fx.scale_amount_min = 1.6
+	_beam_tip_fx.scale_amount_max = 3.0
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.95, 1.0, 1.0, 1.0), Color(0.4, 0.88, 1.0, 0.85), Color(0.2, 0.6, 1.0, 0.0)])
+	_beam_tip_fx.color_ramp = grad
+	add_child(_beam_tip_fx)
+
+	_beam_tip_light = PointLight2D.new()
+	_beam_tip_light.color = Color(0.45, 0.9, 1.0, 1.0)
+	_beam_tip_light.energy = 1.35
+	var lgrad := Gradient.new()
+	lgrad.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var ltex := GradientTexture2D.new()
+	ltex.gradient = lgrad
+	ltex.width = 96
+	ltex.height = 96
+	ltex.fill = GradientTexture2D.FILL_RADIAL
+	ltex.fill_from = Vector2(0.5, 0.5)
+	ltex.fill_to = Vector2(0.5, 0.0)
+	_beam_tip_light.texture = ltex
+	_beam_tip_light.texture_scale = 1.2
+	add_child(_beam_tip_light)
+
+
+func _on_mirror_rotated(_mirror: FrostMirror) -> void:
+	_update_frost_beam(true)
+
+
+func _update_frost_beam(allow_solve: bool) -> void:
+	if beam_emitter == null or _beam_core == null:
+		return
+	var cur_cell := pos_to_cell(beam_emitter.position)
+	var dir := Vector2i(0, 1)
+	var pts := PackedVector2Array()
+	pts.append(beam_emitter.position + Vector2(0.0, 10.0))
+
+	var hit_mirrors: Array[FrostMirror] = []
+	var hit_condensers: Array[FrostCrystal] = []
+	var hit_bench := false
+	var bench_cell := pos_to_cell(upgrade_bench.position) if upgrade_bench != null else Vector2i(-99, -99)
+	var visited: Dictionary = {}
+
+	for _step in 160:
+		cur_cell += dir
+		if cur_cell.x <= 0 or cur_cell.y <= 0 or cur_cell.x >= COLS - 1 or cur_cell.y >= ROWS - 1:
+			pts.append(cell_to_pos(cur_cell) - Vector2(dir) * (TILE * 0.45))
+			break
+		if cur_cell == bench_cell and upgrade_bench != null:
+			pts.append(upgrade_bench.position + Vector2(0.0, -4.0))
+			hit_bench = true
+			break
+		var ch := char_at(cur_cell)
+		if ch == "#" or ch == "g":
+			pts.append(cell_to_pos(cur_cell) - Vector2(dir) * (TILE * 0.45))
+			break
+		if condenser_by_cell.has(cur_cell):
+			var cond := condenser_by_cell[cur_cell] as FrostCrystal
+			if cond != null and not (cond in hit_condensers):
+				hit_condensers.append(cond)
+		if mirror_by_cell.has(cur_cell):
+			var fm := mirror_by_cell[cur_cell] as FrostMirror
+			if fm != null:
+				pts.append(fm.position)
+				if not (fm in hit_mirrors):
+					hit_mirrors.append(fm)
+				var vkey := "%d,%d,%d,%d" % [cur_cell.x, cur_cell.y, dir.x, dir.y]
+				if visited.has(vkey):
+					break
+				visited[vkey] = true
+				dir = fm.reflect(dir)
+
+	_beam_aura.points = pts
+	_beam_mid.points = pts
+	_beam_core.points = pts
+	var tip := pts[pts.size() - 1]
+	if _beam_tip_fx != null:
+		_beam_tip_fx.position = tip
+	if _beam_tip_light != null:
+		_beam_tip_light.position = tip
+
+	for item in frost_mirrors:
+		var fm := item as FrostMirror
+		if fm != null:
+			fm.set_beam_hit(fm in hit_mirrors)
+
+	for item in frost_condensers:
+		var cond := item as FrostCrystal
+		if cond != null:
+			var now_lit := cond in hit_condensers
+			var turned_on := now_lit and not cond.active
+			cond.set_active(now_lit, turned_on and allow_solve)
+
+	var total_cond := frost_condensers.size()
+	var charged_count := hit_condensers.size()
+	if hit_bench and charged_count >= total_cond and total_cond > 0:
+		if allow_solve and not puzzle_done:
+			puzzle_done = true
+			Game.solved_rooms[room_id] = true
+			for item in frost_mirrors:
+				var fm := item as FrostMirror
+				if fm != null:
+					fm.locked = true
+			if upgrade_bench != null:
+				upgrade_bench.set_unlocked(true, true)
+			Game.show_message("¡Rayo de escarcha cargado (%d/%d)! La Mesa de Mejoras está lista (pulsa E)." % [charged_count, total_cond], 4.2)
+	elif hit_bench and charged_count < total_cond and allow_solve and not puzzle_done:
+		Game.show_message("¡Energía insuficiente (%d/%d)! Haz pasar el rayo por ambos Cristales Condensadores." % [charged_count, total_cond], 3.4)
+
+
 func _process(delta: float) -> void:
+	if _beam_aura != null and _beam_mid != null:
+		_beam_clock += delta
+		_beam_aura.width = 11.5 + sin(_beam_clock * 9.0) * 1.8
+		_beam_mid.width = 5.2 + sin(_beam_clock * 13.0) * 0.6
 	if _has_lava:
 		_lava_timer += delta
 		if _lava_timer >= 0.5:

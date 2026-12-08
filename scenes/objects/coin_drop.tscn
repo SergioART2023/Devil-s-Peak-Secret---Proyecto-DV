@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/coin_drop.gd" id="1_coin"]
 [ext_resource type="Texture2D" path="res://assets/sprites/items/coin.png" id="2_tex"]

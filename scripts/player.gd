@@ -248,6 +248,8 @@ func _attack() -> void:
 	_sword_hit.clear()
 	sword_hitbox.position = Vector2(facing) * 24.0
 	sword_shape.set_deferred("disabled", false)
+	if Game.has_upgrade("frost_sword"):
+		_spawn_frost_slash_fx(global_position + Vector2(facing) * 24.0)
 
 	var attack_anim: StringName = ANIM_ATTACK.get(facing, &"Attack Down_right")
 	var duration := SWORD_TIME
@@ -272,9 +274,18 @@ func _on_sword_body_entered(body: Node) -> void:
 	if body is Enemy and not _sword_hit.has(body.get_instance_id()):
 		_sword_hit[body.get_instance_id()] = true
 		body.take_damage(1, global_position)
+		if Game.has_upgrade("frost_sword"):
+			body.apply_frostburn(3.2)
+			_spawn_frost_slash_fx(body.global_position)
 	elif body is BreakableJar and not _sword_hit.has(body.get_instance_id()):
 		_sword_hit[body.get_instance_id()] = true
 		body.shatter()
+	elif body is FrostCrystal and not _sword_hit.has(body.get_instance_id()):
+		_sword_hit[body.get_instance_id()] = true
+		body.hit()
+	elif body is FrostMirror and not _sword_hit.has(body.get_instance_id()):
+		_sword_hit[body.get_instance_id()] = true
+		body.toggle()
 
 
 func _on_sword_area_entered(area: Area2D) -> void:
@@ -282,11 +293,52 @@ func _on_sword_area_entered(area: Area2D) -> void:
 	if enemy != null and not _sword_hit.has(enemy.get_instance_id()):
 		_sword_hit[enemy.get_instance_id()] = true
 		enemy.take_damage(1, global_position)
+		if Game.has_upgrade("frost_sword"):
+			enemy.apply_frostburn(3.2)
+			_spawn_frost_slash_fx(enemy.global_position)
 		return
 	var jar := area.get_parent() as BreakableJar
 	if jar != null and not _sword_hit.has(jar.get_instance_id()):
 		_sword_hit[jar.get_instance_id()] = true
 		jar.shatter()
+		return
+	var crystal := area.get_parent() as FrostCrystal
+	if crystal != null and not _sword_hit.has(crystal.get_instance_id()):
+		_sword_hit[crystal.get_instance_id()] = true
+		crystal.hit()
+		return
+	var mirror := area.get_parent() as FrostMirror
+	if mirror != null and not _sword_hit.has(mirror.get_instance_id()):
+		_sword_hit[mirror.get_instance_id()] = true
+		mirror.toggle()
+
+
+func _spawn_frost_slash_fx(world_pos: Vector2) -> void:
+	if room == null:
+		return
+	var fx := CPUParticles2D.new()
+	fx.global_position = world_pos
+	fx.z_index = 12
+	fx.one_shot = true
+	fx.explosiveness = 0.9
+	fx.amount = 10
+	fx.lifetime = 0.34
+	fx.direction = Vector2(facing)
+	fx.spread = 110.0
+	fx.gravity = Vector2.ZERO
+	fx.initial_velocity_min = 32.0
+	fx.initial_velocity_max = 88.0
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 3.6
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.92, 0.99, 1.0, 1.0), Color(0.35, 0.85, 1.0, 0.9), Color(0.18, 0.62, 1.0, 0.0)])
+	fx.color_ramp = grad
+	room.add_child(fx)
+	fx.emitting = true
+	get_tree().create_timer(0.45, false).timeout.connect(func() -> void:
+		if is_instance_valid(fx):
+			fx.queue_free()
+	)
 
 
 func _shoot() -> void:
@@ -295,6 +347,7 @@ func _shoot() -> void:
 	bow_cd = BOW_COOLDOWN
 	var arrow: Arrow = ARROW_SCENE.instantiate()
 	arrow.direction = Vector2(facing)
+	arrow.is_frost = Game.has_upgrade("frost_bow")
 	room.add_child(arrow)
 	arrow.global_position = global_position + Vector2(facing) * 12.0
 
@@ -414,7 +467,8 @@ func _update_back_gear() -> void:
 	if back_sword != null:
 		back_sword.visible = Game.has_item("sword") and state != State.ATTACK and state != State.DEAD
 		if back_sword.visible:
-			back_sword.modulate = sprite.modulate
+			var sw_tint := Color(0.62, 0.93, 1.0, 1.0) if Game.has_upgrade("frost_sword") else Color.WHITE
+			back_sword.modulate = sprite.modulate * sw_tint
 			match facing:
 				Vector2i.UP:
 					back_sword.z_index = 1
@@ -440,7 +494,8 @@ func _update_back_gear() -> void:
 	if back_bow != null:
 		back_bow.visible = Game.has_item("bow") and state != State.SHOOT and state != State.DEAD
 		if back_bow.visible:
-			back_bow.modulate = sprite.modulate
+			var bow_tint := Color(0.62, 0.93, 1.0, 1.0) if Game.has_upgrade("frost_bow") else Color.WHITE
+			back_bow.modulate = sprite.modulate * bow_tint
 			match facing:
 				Vector2i.UP:
 					back_bow.z_index = 1

@@ -21,6 +21,7 @@ var room: Room = null
 
 
 func _ready() -> void:
+	add_to_group("jar")
 	if jar_key == "":
 		var rname := str(owner.name) if owner != null else "room"
 		jar_key = "%s:%s" % [rname, String(name)]
