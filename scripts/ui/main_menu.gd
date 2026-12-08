@@ -17,7 +17,10 @@ func _fit_background() -> void:
 
 func _on_start() -> void:
 	Game.reset_run()
-	Game.change_scene(Game.SCENE_GAME)
+	if Game.debug_room != "":
+		Game.change_scene(Game.SCENE_GAME)
+	else:
+		Game.change_scene(Game.SCENE_INTRO)
 
 
 func _on_leave() -> void:

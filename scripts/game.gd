@@ -15,6 +15,7 @@ const MAX_HP := 6         # 3 corazones (cada corazon = 2 puntos)
 const INITIAL_LIVES := 3  # vidas iniciales de Jacobo
 const UPGRADE_COST := 10  # costo en monedas de cada mejora de hielo
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
+const SCENE_INTRO := "res://scenes/ui/intro_cutscene.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 const SCENE_ENDING := "res://scenes/ui/ending.tscn"
 
