@@ -1,9 +1,0 @@
-[gd_scene format=3 uid="uid://baew6ixvw0cj7"]
-
-[ext_resource type="SpriteFrames" uid="uid://ck26h7xoovwml" path="res://autosprite_imported/Ignis-Kael_Phase2/Ignis-Kael_Phase2_frames.tres" id="1_rh53d"]
-
-[node name="Ignis-Kael_Phase2" type="AnimatedSprite2D" unique_id=641613386]
-texture_filter = 1
-sprite_frames = ExtResource("1_rh53d")
-animation = &"raise hands Down_right"
-autoplay = "raise hands Down_right"

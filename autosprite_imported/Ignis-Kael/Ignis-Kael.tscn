@@ -1,9 +1,0 @@
-[gd_scene format=3 uid="uid://bumod1eka2b4x"]
-
-[ext_resource type="SpriteFrames" uid="uid://cqrxugiwngo65" path="res://autosprite_imported/Ignis-Kael/Ignis-Kael_frames.tres" id="1_b4c4m"]
-
-[node name="Ignis-Kael" type="AnimatedSprite2D" unique_id=258935108]
-texture_filter = 1
-sprite_frames = ExtResource("1_b4c4m")
-animation = &"atack2 Down_right"
-autoplay = "atack2 Down_right"

@@ -208,13 +208,13 @@ func _build_lives_and_coins() -> void:
 
 func _build_help() -> void:
 	help_panel = PanelContainer.new()
-	help_panel.position = Vector2(VIEW_W - 388, VIEW_H - 256)
+	help_panel.position = Vector2(VIEW_W - 388, VIEW_H - 282)
 	help_panel.size = Vector2(376, 0)
 	help_panel.hide()
 	add_child(help_panel)
 
 	var controls := Label.new()
-	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nDash (esquivar) · L\nInteractuar / bloques · E\nReiniciar sala · R\nMenú de pausa · Esc"
+	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nDash (esquivar) · L\nInteractuar / bloques · E\nBailar · V\nReiniciar sala · R\nMenú de pausa · Esc"
 	controls.add_theme_font_size_override("font_size", 18)
 	help_panel.add_child(controls)
 

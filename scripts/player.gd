@@ -4,7 +4,7 @@ extends CharacterBody2D
 
 signal died
 
-enum State { NORMAL, ATTACK, SHOOT, PULL, DASH, DEAD, LOCKED }
+enum State { NORMAL, ATTACK, SHOOT, PULL, DASH, DANCE, DEAD, LOCKED }
 
 const SPEED := 144.0
 const DASH_SPEED := 245.0
@@ -47,6 +47,12 @@ const ANIM_DEATH := {
 	Vector2i.UP: &"death_jacobo3 Up_right",
 	Vector2i.LEFT: &"death_jacobo3 Left_right",
 	Vector2i.RIGHT: &"death_jacobo3 Right_right",
+}
+const ANIM_DANCE := {
+	Vector2i.DOWN: &"Dance Down_right",
+	Vector2i.UP: &"Dance Up_right",
+	Vector2i.LEFT: &"Dance Left_right",
+	Vector2i.RIGHT: &"Dance Right_right",
 }
 # Octantes de dash: 0=E, 1=SE, 2=S, 3=SW, 4=W, 5=NW, 6=N, 7=NE
 const ANIM_DASH: Array[StringName] = [
@@ -143,6 +149,8 @@ func _physics_process(delta: float) -> void:
 			_process_normal(delta)
 		State.DASH:
 			_process_dash(delta)
+		State.DANCE:
+			_process_dance()
 		State.PULL:
 			walk_clock += delta
 		_:
@@ -172,6 +180,9 @@ func _process_normal(delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("bow") and Game.has_item("bow") and bow_cd <= 0.0:
 		_shoot()
+		return
+	if Input.is_action_just_pressed("dance"):
+		_start_dance()
 		return
 
 	if input != Vector2.ZERO:
@@ -480,9 +491,45 @@ func _spawn_dash_dust() -> void:
 	)
 
 
+func _start_dance() -> void:
+	state = State.DANCE
+	velocity = Vector2.ZERO
+	if sprite != null and sprite.sprite_frames != null:
+		var anim: StringName = ANIM_DANCE.get(facing, &"Dance Down_right")
+		if sprite.sprite_frames.has_animation(anim):
+			sprite.sprite_frames.set_animation_loop(anim, true)
+			sprite.scale = _base_sprite_scale
+			sprite.offset = _base_sprite_offset
+			sprite.speed_scale = 1.0
+			sprite.stop()
+			sprite.frame = 0
+			sprite.play(anim)
+
+
+func _process_dance() -> void:
+	velocity = Vector2.ZERO
+	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if Input.is_action_just_pressed("dance"):
+		state = State.NORMAL
+		return
+	if Input.is_action_just_pressed("dash") and dash_cd <= 0.0:
+		_start_dash(input)
+		return
+	if Input.is_action_just_pressed("attack") and Game.has_item("sword"):
+		_attack()
+		return
+	if Input.is_action_just_pressed("bow") and Game.has_item("bow") and bow_cd <= 0.0:
+		_shoot()
+		return
+	if input.length_squared() > 0.01 or Input.is_action_just_pressed("grab"):
+		state = State.NORMAL
+
+
 func take_damage(amount: int, from_pos: Vector2) -> void:
 	if invuln > 0.0 or state == State.DEAD or state == State.LOCKED or state == State.DASH:
 		return
+	if state == State.DANCE:
+		state = State.NORMAL
 	Game.damage(amount)
 	invuln = INVULN_TIME
 	if state == State.NORMAL:
@@ -550,7 +597,7 @@ func _find_animated_sprite() -> AnimatedSprite2D:
 func _update_sprite() -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
-	if state == State.DEAD or state == State.DASH:
+	if state == State.DEAD or state == State.DASH or state == State.DANCE:
 		_update_back_gear()
 		return
 	sprite.speed_scale = 1.0
@@ -577,7 +624,7 @@ func _update_sprite() -> void:
 func _update_back_gear() -> void:
 	var bob := sin(walk_clock * 14.0) * 1.0 if velocity.length() > 1.0 else 0.0
 	if back_sword != null:
-		back_sword.visible = Game.has_item("sword") and state != State.ATTACK and state != State.DASH and state != State.DEAD
+		back_sword.visible = Game.has_item("sword") and state != State.ATTACK and state != State.DASH and state != State.DANCE and state != State.DEAD
 		if back_sword.visible:
 			var sw_tint := Color(0.62, 0.93, 1.0, 1.0) if Game.has_upgrade("frost_sword") else Color.WHITE
 			back_sword.modulate = sprite.modulate * sw_tint
@@ -604,7 +651,7 @@ func _update_back_gear() -> void:
 					back_sword.flip_h = false
 
 	if back_bow != null:
-		back_bow.visible = Game.has_item("bow") and state != State.SHOOT and state != State.DASH and state != State.DEAD
+		back_bow.visible = Game.has_item("bow") and state != State.SHOOT and state != State.DASH and state != State.DANCE and state != State.DEAD
 		if back_bow.visible:
 			var bow_tint := Color(0.62, 0.93, 1.0, 1.0) if Game.has_upgrade("frost_bow") else Color.WHITE
 			back_bow.modulate = sprite.modulate * bow_tint
@@ -631,7 +678,7 @@ func _update_back_gear() -> void:
 					back_bow.flip_h = true
 
 	if hand_torch != null:
-		var show_torch := has_torch and state != State.DEAD and state != State.ATTACK and state != State.SHOOT and state != State.DASH
+		var show_torch := has_torch and state != State.DEAD and state != State.ATTACK and state != State.SHOOT and state != State.DASH and state != State.DANCE
 		hand_torch.visible = show_torch
 		if hand_torch_fx != null:
 			hand_torch_fx.emitting = show_torch

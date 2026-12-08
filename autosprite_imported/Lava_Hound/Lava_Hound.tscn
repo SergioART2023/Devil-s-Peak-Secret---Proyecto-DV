@@ -1,9 +1,0 @@
-[gd_scene format=3 uid="uid://b3wghh6cn1epq"]
-
-[ext_resource type="SpriteFrames" uid="uid://bpkfpjuu42w7n" path="res://autosprite_imported/Lava_Hound/Lava_Hound_frames.tres" id="1_lep4y"]
-
-[node name="Lava_Hound" type="AnimatedSprite2D" unique_id=1119837649]
-texture_filter = 1
-sprite_frames = ExtResource("1_lep4y")
-animation = &"iso_walk_northeast_right"
-autoplay = "iso_walk_northeast_right"
