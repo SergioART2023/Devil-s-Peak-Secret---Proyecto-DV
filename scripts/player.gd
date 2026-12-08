@@ -4,9 +4,12 @@ extends CharacterBody2D
 
 signal died
 
-enum State { NORMAL, ATTACK, SHOOT, PULL, DEAD, LOCKED }
+enum State { NORMAL, ATTACK, SHOOT, PULL, DASH, DEAD, LOCKED }
 
 const SPEED := 144.0
+const DASH_SPEED := 245.0
+const DASH_TIME := 0.34
+const DASH_COOLDOWN := 0.85
 const SWORD_TIME := 0.24
 const BOW_TIME := 0.25
 const BOW_COOLDOWN := 0.5
@@ -45,6 +48,18 @@ const ANIM_DEATH := {
 	Vector2i.LEFT: &"death_jacobo3 Left_right",
 	Vector2i.RIGHT: &"death_jacobo3 Right_right",
 }
+# Octantes de dash: 0=E, 1=SE, 2=S, 3=SW, 4=W, 5=NW, 6=N, 7=NE
+const ANIM_DASH: Array[StringName] = [
+	&"Dash Right_right",
+	&"Dash Southeast_right",
+	&"Dash Down_right",
+	&"Dash Southwest_right",
+	&"Dash Left_right",
+	&"Dash Northwest_right",
+	&"Dash Up_right",
+	&"Dash Northeast_right",
+]
+const DASH_SCALE: Array[float] = [0.91, 0.90, 0.91, 0.96, 0.92, 0.91, 1.0, 0.92]
 
 @export var attack_scale_mult := 1.34
 @export var attack_offset := Vector2.ZERO
@@ -70,6 +85,10 @@ var knock := Vector2.ZERO
 var knock_time := 0.0
 var walk_clock := 0.0
 var bow_cd := 0.0
+var dash_cd := 0.0
+var dash_timer := 0.0
+var dash_dir := Vector2.DOWN
+var _dash_octant := 2
 var safe_timer := 0.0
 var last_safe_pos := Vector2.ZERO
 var _sword_hit: Dictionary = {}
@@ -92,7 +111,10 @@ func reset_for_room() -> void:
 	velocity = Vector2.ZERO
 	knock_time = 0.0
 	push_time = 0.0
+	dash_timer = 0.0
+	dash_cd = 0.0
 	sprite.modulate = Color.WHITE
+	sprite.speed_scale = 1.0
 	invuln = 0.5
 	near_torch_stand = false
 	set_torch(false)
@@ -114,10 +136,13 @@ func _physics_process(delta: float) -> void:
 		if invuln <= 0.0:
 			sprite.modulate.a = 1.0
 	bow_cd = maxf(bow_cd - delta, 0.0)
+	dash_cd = maxf(dash_cd - delta, 0.0)
 
 	match state:
 		State.NORMAL:
 			_process_normal(delta)
+		State.DASH:
+			_process_dash(delta)
 		State.PULL:
 			walk_clock += delta
 		_:
@@ -136,6 +161,10 @@ func _process_normal(delta: float) -> void:
 
 	if Input.is_action_pressed("grab") and _grab(input):
 		velocity = Vector2.ZERO
+		return
+
+	if Input.is_action_just_pressed("dash") and dash_cd <= 0.0:
+		_start_dash(input)
 		return
 
 	if Input.is_action_just_pressed("attack") and Game.has_item("sword"):
@@ -370,8 +399,81 @@ func _shoot() -> void:
 		state = State.NORMAL
 
 
+func _start_dash(input: Vector2) -> void:
+	state = State.DASH
+	dash_timer = DASH_TIME
+	dash_cd = DASH_COOLDOWN
+	dash_dir = input.normalized() if input.length_squared() > 0.01 else Vector2(facing)
+	if dash_dir.length_squared() < 0.01:
+		dash_dir = Vector2.DOWN
+	if absf(dash_dir.x) > absf(dash_dir.y):
+		facing = Vector2i(1 if dash_dir.x > 0.0 else -1, 0)
+	else:
+		facing = Vector2i(0, 1 if dash_dir.y > 0.0 else -1)
+	_dash_octant = posmod(int(round(dash_dir.angle() / (PI / 4.0))), 8)
+	_spawn_dash_dust()
+	if sprite != null and sprite.sprite_frames != null:
+		var anim_name: StringName = ANIM_DASH[_dash_octant]
+		if sprite.sprite_frames.has_animation(anim_name):
+			sprite.sprite_frames.set_animation_loop(anim_name, false)
+			var fps := sprite.sprite_frames.get_animation_speed(anim_name)
+			var count := sprite.sprite_frames.get_frame_count(anim_name)
+			var natural_dur := float(maxi(count, 1)) / maxf(fps, 1.0)
+			sprite.speed_scale = clampf(natural_dur / DASH_TIME, 1.0, 9.0)
+			sprite.scale = _base_sprite_scale * DASH_SCALE[_dash_octant]
+			sprite.offset = _base_sprite_offset
+			sprite.stop()
+			sprite.frame = 0
+			sprite.play(anim_name)
+
+
+func _process_dash(delta: float) -> void:
+	dash_timer -= delta
+	var t := clampf(dash_timer / DASH_TIME, 0.0, 1.0)
+	var cur_speed := lerpf(SPEED * 0.85, DASH_SPEED, t)
+	velocity = dash_dir * cur_speed
+	move_and_slide()
+	if room != null and room.is_lava(room.pos_to_cell(global_position + Vector2(0, 6))):
+		state = State.NORMAL
+		sprite.speed_scale = 1.0
+		_burn()
+		return
+	if dash_timer <= 0.0:
+		velocity = Vector2.ZERO
+		sprite.speed_scale = 1.0
+		state = State.NORMAL
+
+
+func _spawn_dash_dust() -> void:
+	if room == null:
+		return
+	var fx := CPUParticles2D.new()
+	fx.global_position = global_position + Vector2(0.0, 10.0)
+	fx.z_index = 2
+	fx.one_shot = true
+	fx.explosiveness = 0.9
+	fx.amount = 8
+	fx.lifetime = 0.28
+	fx.direction = -dash_dir
+	fx.spread = 55.0
+	fx.gravity = Vector2.ZERO
+	fx.initial_velocity_min = 24.0
+	fx.initial_velocity_max = 65.0
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 3.8
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(0.92, 0.86, 0.78, 0.85), Color(0.68, 0.58, 0.52, 0.0)])
+	fx.color_ramp = grad
+	room.add_child(fx)
+	fx.emitting = true
+	get_tree().create_timer(0.38, false).timeout.connect(func() -> void:
+		if is_instance_valid(fx):
+			fx.queue_free()
+	)
+
+
 func take_damage(amount: int, from_pos: Vector2) -> void:
-	if invuln > 0.0 or state == State.DEAD or state == State.LOCKED:
+	if invuln > 0.0 or state == State.DEAD or state == State.LOCKED or state == State.DASH:
 		return
 	Game.damage(amount)
 	invuln = INVULN_TIME
@@ -388,6 +490,7 @@ func _die() -> void:
 	invuln = 0.0
 	knock_time = 0.0
 	sprite.modulate = Color.WHITE
+	sprite.speed_scale = 1.0
 	_update_back_gear()
 	var death_anim: StringName = ANIM_DEATH.get(facing, &"death_jacobo3 Down_right")
 	if sprite != null and sprite.sprite_frames != null and sprite.sprite_frames.has_animation(death_anim):
@@ -439,9 +542,10 @@ func _find_animated_sprite() -> AnimatedSprite2D:
 func _update_sprite() -> void:
 	if sprite == null or sprite.sprite_frames == null:
 		return
-	if state == State.DEAD:
+	if state == State.DEAD or state == State.DASH:
 		_update_back_gear()
 		return
+	sprite.speed_scale = 1.0
 	var is_attacking := state == State.ATTACK
 	var is_shooting := state == State.SHOOT
 	var scale_mult := attack_scale_mult if is_attacking else (bow_scale_mult if is_shooting else 1.0)
@@ -465,7 +569,7 @@ func _update_sprite() -> void:
 func _update_back_gear() -> void:
 	var bob := sin(walk_clock * 14.0) * 1.0 if velocity.length() > 1.0 else 0.0
 	if back_sword != null:
-		back_sword.visible = Game.has_item("sword") and state != State.ATTACK and state != State.DEAD
+		back_sword.visible = Game.has_item("sword") and state != State.ATTACK and state != State.DASH and state != State.DEAD
 		if back_sword.visible:
 			var sw_tint := Color(0.62, 0.93, 1.0, 1.0) if Game.has_upgrade("frost_sword") else Color.WHITE
 			back_sword.modulate = sprite.modulate * sw_tint
@@ -492,7 +596,7 @@ func _update_back_gear() -> void:
 					back_sword.flip_h = false
 
 	if back_bow != null:
-		back_bow.visible = Game.has_item("bow") and state != State.SHOOT and state != State.DEAD
+		back_bow.visible = Game.has_item("bow") and state != State.SHOOT and state != State.DASH and state != State.DEAD
 		if back_bow.visible:
 			var bow_tint := Color(0.62, 0.93, 1.0, 1.0) if Game.has_upgrade("frost_bow") else Color.WHITE
 			back_bow.modulate = sprite.modulate * bow_tint
@@ -519,7 +623,7 @@ func _update_back_gear() -> void:
 					back_bow.flip_h = true
 
 	if hand_torch != null:
-		var show_torch := has_torch and state != State.DEAD and state != State.ATTACK and state != State.SHOOT
+		var show_torch := has_torch and state != State.DEAD and state != State.ATTACK and state != State.SHOOT and state != State.DASH
 		hand_torch.visible = show_torch
 		if hand_torch_fx != null:
 			hand_torch_fx.emitting = show_torch

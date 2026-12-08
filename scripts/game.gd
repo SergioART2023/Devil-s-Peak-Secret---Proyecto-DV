@@ -142,6 +142,7 @@ func _setup_input() -> void:
 	_add_action("move_down", [KEY_S, KEY_DOWN])
 	_add_action("attack", [KEY_J, KEY_SPACE])      # espada
 	_add_action("bow", [KEY_K, KEY_X])             # arco
+	_add_action("dash", [KEY_Q])                   # dash en 8 direcciones
 	_add_action("grab", [KEY_E, KEY_SHIFT])        # agarrar bloques (empujar / halar)
 	_add_action("restart_room", [KEY_R])
 	_add_action("pause", [KEY_ESCAPE])

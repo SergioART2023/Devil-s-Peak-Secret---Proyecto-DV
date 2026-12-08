@@ -208,7 +208,7 @@ func _build_help() -> void:
 	add_child(help_panel)
 
 	var controls := Label.new()
-	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nInteractuar / bloques · E\nReiniciar sala · R\nMenú de pausa · Esc"
+	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nDash (esquivar) · Q\nInteractuar / bloques · E\nReiniciar sala · R\nMenú de pausa · Esc"
 	controls.add_theme_font_size_override("font_size", 18)
 	help_panel.add_child(controls)
 
