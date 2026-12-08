@@ -13,7 +13,7 @@ signal boss_bar_changed(visible_flag: bool, title: String, subtitle: String, cur
 
 const MAX_HP := 6         # 3 corazones (cada corazon = 2 puntos)
 const INITIAL_LIVES := 3  # vidas iniciales de Jacobo
-const UPGRADE_COST := 10  # costo en monedas de cada mejora de hielo
+const UPGRADE_COST := 30  # costo en monedas de cada mejora de hielo
 const SCENE_MENU := "res://scenes/ui/main_menu.tscn"
 const SCENE_INTRO := "res://scenes/ui/intro_cutscene.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
@@ -64,7 +64,7 @@ func reset_run() -> void:
 		inventory["sword"] = idx >= 2
 		inventory["bow"] = idx >= 4
 		if idx >= 6:
-			coins = 20
+			coins = 60
 	hp_changed.emit(hp, MAX_HP)
 	lives_changed.emit(lives)
 	coins_changed.emit(coins)
@@ -144,12 +144,11 @@ func _setup_input() -> void:
 	_add_action("move_right", [KEY_D, KEY_RIGHT])
 	_add_action("move_up", [KEY_W, KEY_UP])
 	_add_action("move_down", [KEY_S, KEY_DOWN])
-	_add_action("attack", [KEY_J, KEY_SPACE])      # espada
-	_add_action("bow", [KEY_K, KEY_X])             # arco
+	_add_action("attack", [KEY_J])                 # espada
+	_add_action("bow", [KEY_K])                    # arco
 	_add_action("dash", [KEY_L])                   # dash en 8 direcciones
 	_add_action("dance", [KEY_V])                  # baile de Jacobo
 	_add_action("grab", [KEY_E, KEY_SHIFT])        # agarrar bloques (empujar / halar)
-	_add_action("restart_room", [KEY_R])
 	_add_action("pause", [KEY_ESCAPE])
 
 

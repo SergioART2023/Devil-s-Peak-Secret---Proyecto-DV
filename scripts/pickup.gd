@@ -52,9 +52,9 @@ func _on_body_entered(body: Node) -> void:
 	else:
 		match item_id:
 			"sword":
-				Game.show_message("¡Obtuviste la espada! (J o Espacio para atacar)")
+				Game.show_message("¡Obtuviste la espada! (J para atacar)")
 			"bow":
-				Game.show_message("¡Obtuviste el arco! (K o X para disparar)")
+				Game.show_message("¡Obtuviste el arco! (K para disparar)")
 		Game.give_item(item_id)
 	Game.taken_items[key] = true
 	set_deferred("monitoring", false)

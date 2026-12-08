@@ -59,7 +59,7 @@ const ROOMS := {
 	"room_02": {
 		"name": "Cámara de las Brasas",
 		"type": "combat",
-		"hint": "Espada: J o Espacio. Las puertas se cerrarán hasta vencer a todos.",
+		"hint": "Espada: J. Las puertas se cerrarán hasta vencer a todos.",
 		"exits": {"1": {"room": "room_01", "spawn": "b"}, "2": {"room": "room_03", "spawn": "a"}},
 		"layout": [
 			"##############################",
@@ -110,7 +110,7 @@ const ROOMS := {
 	"room_04": {
 		"name": "Cámara de los Interruptores",
 		"type": "puzzle",
-		"hint": "Arco: K o X. Dispara a los interruptores al otro lado de la lava.",
+		"hint": "Arco: K. Dispara a los interruptores al otro lado de la lava.",
 		"locked_exits": [],
 		"exits": {"1": {"room": "room_03", "spawn": "b"}, "2": {"room": "room_05", "spawn": "a"}},
 		"layout": [

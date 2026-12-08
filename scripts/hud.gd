@@ -208,13 +208,13 @@ func _build_lives_and_coins() -> void:
 
 func _build_help() -> void:
 	help_panel = PanelContainer.new()
-	help_panel.position = Vector2(VIEW_W - 388, VIEW_H - 282)
+	help_panel.position = Vector2(VIEW_W - 388, VIEW_H - 258)
 	help_panel.size = Vector2(376, 0)
 	help_panel.hide()
 	add_child(help_panel)
 
 	var controls := Label.new()
-	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J o Espacio\nArco · K o X\nDash (esquivar) · L\nInteractuar / bloques · E\nBailar · V\nReiniciar sala · R\nMenú de pausa · Esc"
+	controls.text = "Cómo jugar\n\nMoverse · WASD o flechas\nEspada · J\nArco · K\nDash (esquivar) · L\nInteractuar / bloques · E\nBailar · V\nMenú de pausa · Esc"
 	controls.add_theme_font_size_override("font_size", 18)
 	help_panel.add_child(controls)
 
@@ -333,15 +333,15 @@ func _build_dev_room_nav() -> void:
 
 	var gear_btn := Button.new()
 	gear_btn.text = "+Gear"
-	gear_btn.tooltip_text = "Equipar espada, arco y 20 monedas (DEV)"
+	gear_btn.tooltip_text = "Equipar espada, arco y 60 monedas (DEV)"
 	gear_btn.custom_minimum_size = Vector2(56, 24)
 	gear_btn.focus_mode = Control.FOCUS_NONE
 	gear_btn.add_theme_font_size_override("font_size", 12)
 	gear_btn.pressed.connect(func() -> void:
 		Game.give_item("sword")
 		Game.give_item("bow")
-		Game.add_coins(20)
-		Game.show_message("DEV: Espada, arco y +20 monedas.", 1.5)
+		Game.add_coins(60)
+		Game.show_message("DEV: Espada, arco y +60 monedas.", 1.5)
 	)
 	row.add_child(gear_btn)
 
@@ -556,7 +556,7 @@ func _build_upgrade_menu() -> void:
 	root_box.add_child(close_box)
 
 	upgrade_close_btn = Button.new()
-	upgrade_close_btn.text = "Cerrar (Esc)"
+	upgrade_close_btn.text = "Salir"
 	upgrade_close_btn.custom_minimum_size = Vector2(180, 34)
 	upgrade_close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	upgrade_close_btn.add_theme_font_size_override("font_size", 16)
@@ -662,6 +662,13 @@ func refresh_upgrade_menu() -> void:
 		upgrade_coins_label.text = "Monedas disponibles: %d  (Costo por mejora: %d)" % [Game.coins, Game.UPGRADE_COST]
 	_update_upgrade_button(upgrade_sword_btn, "sword", "frost_sword")
 	_update_upgrade_button(upgrade_bow_btn, "bow", "frost_bow")
+	if upgrade_panel != null and upgrade_panel.visible:
+		if upgrade_sword_btn != null and not upgrade_sword_btn.disabled:
+			upgrade_sword_btn.grab_focus()
+		elif upgrade_bow_btn != null and not upgrade_bow_btn.disabled:
+			upgrade_bow_btn.grab_focus()
+		elif upgrade_close_btn != null:
+			upgrade_close_btn.grab_focus()
 
 
 func _update_upgrade_button(btn: Button, item_id: String, upgrade_id: String) -> void:

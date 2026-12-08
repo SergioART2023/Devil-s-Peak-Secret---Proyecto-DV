@@ -3,6 +3,7 @@ extends Node2D
 ## la secuencia de la caida, la derrota y el final.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
+const TAKE_GEM_VIDEO_PATH := "res://assets/video/take_gem.ogv"
 
 @onready var room_holder: Node2D = $RoomHolder
 @onready var hud: Hud = $HUD
@@ -15,6 +16,7 @@ var transitioning := false
 var game_over := false
 var is_paused := false
 var is_upgrade_open := false
+var _pending_forge_label := ""
 
 
 func _ready() -> void:
@@ -50,6 +52,11 @@ func _set_upgrade_open(value: bool) -> void:
 	is_upgrade_open = value
 	get_tree().paused = is_paused or is_upgrade_open
 	hud.show_upgrade_menu(is_upgrade_open)
+	if not is_upgrade_open and _pending_forge_label != "":
+		var lbl := _pending_forge_label
+		_pending_forge_label = ""
+		if room != null and is_instance_valid(room):
+			room.on_upgrade_forged(lbl)
 
 
 func _on_upgrade_requested(upgrade_id: String) -> void:
@@ -63,12 +70,11 @@ func _on_upgrade_requested(upgrade_id: String) -> void:
 		return
 	Game.grant_upgrade(upgrade_id)
 	var label := "Espada de Escarcha" if upgrade_id == "frost_sword" else "Arco de Escarcha"
+	hud.refresh_upgrade_menu()
 	if first_upgrade:
-		_set_upgrade_open(false)
-		if room != null and is_instance_valid(room):
-			room.on_upgrade_forged(label)
+		_pending_forge_label = label
+		Game.show_message("¡%s forjada! Pulsa Salir para continuar." % label, 3.0)
 	else:
-		hud.refresh_upgrade_menu()
 		Game.show_message("¡%s forjada con poder de hielo!" % label, 3.0)
 
 
@@ -101,6 +107,7 @@ func _on_dev_room_requested(id: String) -> void:
 
 
 func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
+	_pending_forge_label = ""
 	_set_upgrade_open(false)
 	Game.boss_bar_changed.emit(false, "", "", 0, 1, 1)
 	if room != null:
@@ -161,7 +168,7 @@ func _on_item_collected(item_id: String) -> void:
 		_fall_sequence()
 
 
-## Jacob toma la esmeralda: el templo tiembla, el suelo se abre y cae al cuarto oscuro.
+## Jacob toma la esmeralda: el templo tiembla, reproduce la cinematica y cae al cuarto oscuro.
 func _fall_sequence() -> void:
 	transitioning = true
 	player.state = Player.State.LOCKED
@@ -172,10 +179,18 @@ func _fall_sequence() -> void:
 	tw.tween_property(room_holder, "position", Vector2.ZERO, 0.05)
 	Game.show_message("¡El templo tiembla! ¡El suelo se abre!", 2.0)
 	await tw.finished
-	await hud.fade_out(0.9)
+	await hud.fade_out(0.75)
+	if ResourceLoader.exists(TAKE_GEM_VIDEO_PATH):
+		var overlay := CutsceneOverlay.new()
+		overlay.video_path = TAKE_GEM_VIDEO_PATH
+		overlay.aspect_ratio = 864.0 / 496.0
+		add_child(overlay)
+		await overlay.cutscene_finished
+		if is_instance_valid(overlay):
+			overlay.queue_free()
 	_load_room("room_01", "a")
 	player.state = Player.State.LOCKED
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.55).timeout
 	Game.show_message("Jacob despierta en un cuarto oscuro...", 3.0)
 	await hud.fade_in(0.9)
 	player.state = Player.State.NORMAL
@@ -209,11 +224,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.show_game_over(false)
 			Game.change_scene(Game.SCENE_MENU)
 	elif is_upgrade_open:
-		if event.is_action_pressed("pause"):
-			_set_upgrade_open(false)
+		return   # solo se cierra desde el boton Salir del menu de mejoras
 	elif event.is_action_pressed("pause") and not transitioning:
 		_set_paused(not is_paused)
-	elif event.is_action_pressed("restart_room") and not transitioning and not is_paused:
-		if not Game.solved_rooms.has(current_room_id):
-			Game.room_states.erase(current_room_id)
-		_load_room(current_room_id, current_spawn, false)   # util si un bloque queda atascado
