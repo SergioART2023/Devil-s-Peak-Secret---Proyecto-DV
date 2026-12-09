@@ -4,6 +4,8 @@ extends Area2D
 
 signal activated
 
+const SWITCH_SOUND := preload("res://assets/audio/arrow_switch.wav")
+
 @export var move_axis := Vector2.DOWN
 @export var move_distance := 0.0
 @export var move_speed := 2.0
@@ -37,5 +39,6 @@ func activate() -> void:
 		return
 	active = true
 	sprite.frame = 1
+	Game.play_sound(SWITCH_SOUND, false, 0.0, 0.04)
 	activated.emit()
 	Game.show_message("¡Interruptor activado!")

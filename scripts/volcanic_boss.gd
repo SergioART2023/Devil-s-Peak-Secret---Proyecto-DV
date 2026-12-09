@@ -9,6 +9,7 @@ signal phase_entered(phase: int)
 signal shield_window_ended
 
 const FIREBALL_SOUND := preload("res://assets/audio/fireball.wav")
+const PHASE3_LEAP_SOUND := preload("res://assets/audio/boss_phase3_leap.wav")
 const BOSS_NAME := "IGNIS-KAEL, EL CORAZÓN DEL VOLCÁN"
 const PHASE_TITLES: Array[String] = [
 	"",
@@ -600,6 +601,7 @@ func _transform_to_phase_3() -> void:
 
 	# Salto dramatico desde la caldera norte al centro de la arena con animacion big_jump
 	_play_p3_anim("jump", 2, 1.35, true)
+	Game.play_sound(PHASE3_LEAP_SOUND, false, 1.5)
 	var land_pos := Vector2(480.0, 250.0)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(self, "global_position", land_pos, 0.78).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)

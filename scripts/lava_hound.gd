@@ -46,6 +46,8 @@ const ATTACK_YOFF: Array[float] = [7.8, -19.9, -19.3, -19.6, 7.7, -22.3, -23.8, 
 
 const SEPARATION_RADIUS := 72.0
 const SEPARATION_WEIGHT := 1.45
+const HOUND_ATTACK_SOUND := preload("res://assets/audio/lava_hound_attack.wav")
+const HOUND_DEATH_SOUND := preload("res://assets/audio/lava_hound_death.wav")
 
 @export var move_speed := 88.0
 @export var sight_range := 1200.0
@@ -148,6 +150,7 @@ func _start_bite(aim_dir: Vector2) -> void:
 	_lunge_dir = aim_dir.normalized()
 	_facing_octant = _dir_to_octant(_lunge_dir)
 	_play_state_anim("attack", _facing_octant, attack_speed_scale, true)
+	Game.play_sound(HOUND_ATTACK_SOUND, false, 0.0, 0.08, 0.15)
 
 	# 1) Anticipacion: agacha el cuerpo y abre las fauces ardientes
 	await get_tree().create_timer(0.25, false).timeout
@@ -282,6 +285,7 @@ func _draw() -> void:
 
 
 func _death_animation() -> void:
+	Game.play_sound(HOUND_DEATH_SOUND, false, 0.0, 0.06)
 	if anim_sprite != null:
 		anim_sprite.stop()
 	var tw := create_tween()

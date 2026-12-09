@@ -4,6 +4,7 @@ extends StaticBody2D
 
 const ELEM_TEX := preload("res://assets/sprites/tiles/elemental_blocks.png")
 const ELEM_INDEX := {"fire": 0, "earth": 1, "water": 2}
+const BLOCK_MOVE_SOUND := preload("res://assets/audio/block_move.wav")
 
 @export var rune_color := ""
 
@@ -59,6 +60,7 @@ func move_to(target: Vector2i, duration: float = 0.22) -> void:
 	busy = true
 	set_lit(false)
 	cell = target
+	Game.play_sound(BLOCK_MOVE_SOUND, false, -1.0, 0.05, 0.12)
 	var tw := create_tween()
 	tw.tween_property(self, "position", room.cell_to_pos(target), duration)
 	await tw.finished

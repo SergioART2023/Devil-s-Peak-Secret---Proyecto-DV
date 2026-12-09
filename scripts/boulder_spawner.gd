@@ -3,6 +3,7 @@ extends Node2D
 ## Compuerta en la pared norte que telegrafia con fuego y lanza bolas volcanicas hacia abajo.
 
 const BOULDER_SCENE := preload("res://scenes/projectiles/volcanic_boulder.tscn")
+const BOULDER_ROLL_SOUND := preload("res://assets/audio/boulder_roll.wav")
 
 @export var interval := 3.2
 @export var initial_delay := 1.0
@@ -55,6 +56,7 @@ func _spawn_boulder() -> void:
 		parent_node.get_node("Entities").add_child(b)
 	else:
 		parent_node.add_child(b)
+	Game.play_sound(BOULDER_ROLL_SOUND, false, -4.0, 0.08, 0.25)
 
 
 func _is_room_cleared() -> bool:

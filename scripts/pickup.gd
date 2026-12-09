@@ -8,6 +8,7 @@ const SCALES := {
 	"emerald": Vector2(1.5, 1.5),
 	"heart": Vector2(2.0, 2.0),
 }
+const WEAPON_PICKUP_SOUND := preload("res://assets/audio/weapon_pickup.wav")
 
 @export_enum("sword", "bow", "emerald", "heart") var item_id: String = "sword":
 	set(val):
@@ -52,8 +53,10 @@ func _on_body_entered(body: Node) -> void:
 	else:
 		match item_id:
 			"sword":
+				Game.play_sound(WEAPON_PICKUP_SOUND, false, 0.5)
 				Game.show_message("¡Obtuviste la espada! (J para atacar)")
 			"bow":
+				Game.play_sound(WEAPON_PICKUP_SOUND, false, 0.5)
 				Game.show_message("¡Obtuviste el arco! (K para disparar)")
 		Game.give_item(item_id)
 	Game.taken_items[key] = true

@@ -4,6 +4,7 @@ extends Node2D
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const TAKE_GEM_VIDEO_PATH := "res://assets/video/take_gem.ogv"
+const QUAKE_AND_BREAK_SOUND := preload("res://assets/audio/quake_and_break.wav")
 
 @onready var room_holder: Node2D = $RoomHolder
 @onready var hud: Hud = $HUD
@@ -118,7 +119,7 @@ func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
 			player.get_parent().remove_child(player)
 		room_holder.remove_child(room)
 		room.queue_free()
-	Game.play_music(null if id == "temple" else Game.GAME_MUSIC)
+	Game.play_music(Game.GAME_MUSIC)
 	current_room_id = id
 	current_spawn = spawn
 	var scene_path := "res://scenes/rooms/%s.tscn" % id
@@ -174,13 +175,16 @@ func _on_item_collected(item_id: String) -> void:
 func _fall_sequence() -> void:
 	transitioning = true
 	player.state = Player.State.LOCKED
+	Game.play_music(null)
+	Game.play_sound(QUAKE_AND_BREAK_SOUND, false, 1.5)
 	var tw := create_tween()
-	for i in 14:
+	for i in 26:
+		var amp: float = lerpf(4.5, 8.5, float(i) / 25.0)
 		tw.tween_property(room_holder, "position",
-				Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 6.0)), 0.05)
+				Vector2(randf_range(-amp, amp), randf_range(-amp, amp)), 0.05)
 	tw.tween_property(room_holder, "position", Vector2.ZERO, 0.05)
 	await tw.finished
-	await hud.fade_out(0.75)
+	await hud.fade_out(1.25)
 	if ResourceLoader.exists(TAKE_GEM_VIDEO_PATH):
 		var overlay := CutsceneOverlay.new()
 		overlay.video_path = TAKE_GEM_VIDEO_PATH

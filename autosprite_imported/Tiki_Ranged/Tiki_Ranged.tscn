@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://dkrhdeepd00r"]
+
+[ext_resource type="SpriteFrames" uid="uid://r0iu4x0dxjor" path="res://autosprite_imported/Tiki_Ranged/Tiki_Ranged_frames.tres" id="1_x6qdo"]
+
+[node name="Tiki_Ranged" type="AnimatedSprite2D" unique_id=421707834]
+texture_filter = 1
+position = Vector2(-1, 1)
+sprite_frames = ExtResource("1_x6qdo")
+animation = &"iso_walk_northeast_right"
+autoplay = "Attack Southwest_right"
+frame_progress = 0.26466224

@@ -5,6 +5,8 @@ extends StaticBody2D
 
 signal rotated(mirror: FrostMirror)
 
+const MIRROR_ROTATE_SOUND := preload("res://assets/audio/mirror_rotate.wav")
+
 @export_range(0, 1) var mode := 0          # 0 = '/', 1 = '\'
 @export_range(0, 1) var solved_mode := 0   # orientacion final cuando la sala ya esta resuelta
 
@@ -47,6 +49,7 @@ func toggle() -> void:
 		return
 	_rot_cd = 0.20
 	set_mode(1 - mode, true)
+	Game.play_sound(MIRROR_ROTATE_SOUND, false, -0.5, 0.06, 0.08)
 	rotated.emit(self)
 
 

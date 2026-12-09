@@ -23,6 +23,7 @@ const GAME_MUSIC := preload("res://assets/audio/gamemusic.wav")
 const BOSS_MUSIC := preload("res://assets/audio/bossfight.wav")
 
 var _music := AudioStreamPlayer.new()
+var _sound_last_ms: Dictionary = {}
 
 var hp: int = MAX_HP
 var lives: int = INITIAL_LIVES
@@ -141,12 +142,29 @@ func show_message(text: String, seconds: float = 3.0) -> void:
 	message_requested.emit(text, seconds)
 
 
-func play_sound(stream: AudioStream, play_while_paused: bool = false) -> void:
+func play_sound(
+	stream: AudioStream,
+	play_while_paused: bool = false,
+	volume_offset_db: float = 0.0,
+	pitch_jitter: float = 0.0,
+	min_gap_sec: float = 0.0
+) -> void:
+	if stream == null:
+		return
+	if min_gap_sec > 0.0:
+		var now_ms: int = Time.get_ticks_msec()
+		var key: int = stream.get_instance_id()
+		var last_ms: int = int(_sound_last_ms.get(key, -1000000))
+		if now_ms - last_ms < int(min_gap_sec * 1000.0):
+			return
+		_sound_last_ms[key] = now_ms
 	var sound := AudioStreamPlayer.new()
 	if play_while_paused:
 		sound.process_mode = Node.PROCESS_MODE_ALWAYS
 	sound.stream = stream
-	sound.volume_db = -6.0
+	sound.volume_db = -6.0 + volume_offset_db
+	if pitch_jitter > 0.0:
+		sound.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 	sound.finished.connect(sound.queue_free)
 	add_child(sound)
 	sound.play()

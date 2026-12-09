@@ -4,6 +4,9 @@ extends StaticBody2D
 
 signal entered(exit_key: String)
 
+const DOOR_OPEN_SOUND := preload("res://assets/audio/door_open.wav")
+const GATE_OPEN_SOUND := preload("res://assets/audio/gate_open.wav")
+
 @export_enum("door", "gate") var kind := "door"
 @export var exit_key := ""
 @export var toggle_mode := ""
@@ -35,6 +38,11 @@ func _apply(animate: bool = true) -> void:
 	shape.set_deferred("disabled", is_open)
 	if kind != "gate":
 		trigger.set_deferred("monitoring", is_open)
+	if animate and is_open:
+		if kind == "gate":
+			Game.play_sound(GATE_OPEN_SOUND, false, -1.5, 0.03, 0.25)
+		else:
+			Game.play_sound(DOOR_OPEN_SOUND, false, -1.5, 0.03, 0.25)
 
 	if sprite == null or sprite.sprite_frames == null or not sprite.sprite_frames.has_animation(&"open"):
 		return

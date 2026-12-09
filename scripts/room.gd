@@ -32,6 +32,9 @@ const TEX_HAND_TORCH := preload("res://assets/sprites/items/hand_torch.png")
 const FIRE_PARTICLES_SCENE := preload("res://scenes/objects/fire_particles.tscn")
 const TEX_PEDESTAL := preload("res://assets/sprites/tiles/pedestal.png")
 const TEX_ALTAR := preload("res://assets/sprites/tiles/altar.png")
+const LIGHT_TORCH_SOUND := preload("res://assets/audio/light_torch.wav")
+const FROST_BENCH_UNLOCK_SOUND := preload("res://assets/audio/frost_bench_unlock.wav")
+const BOSS_WAVE_SPAWN_SOUND := preload("res://assets/audio/boss_wave_spawn.wav")
 const ELEM_INDEX := {"fire": 0, "earth": 1, "water": 2}
 const ELEM_NAMES := {"fire": "Fuego", "earth": "Tierra", "water": "Agua"}
 
@@ -171,7 +174,7 @@ func jar_at(c: Vector2i) -> BreakableJar:
 ## Casilla en la que el jugador puede estar (usado al halar bloques).
 func is_cell_walkable(c: Vector2i) -> bool:
 	var ch := char_at(c)
-	if ch in ["#", "~", "g", "S"] or ch.is_valid_int():
+	if ch in ["#", "O", "~", "g", "S"] or ch.is_valid_int():
 		return false
 	return block_at(c) == null and jar_at(c) == null
 
@@ -179,7 +182,7 @@ func is_cell_walkable(c: Vector2i) -> bool:
 ## Casilla bloqueada para navegacion de enemigos (muros, compuertas, bloques, runas y lava opcional).
 func is_cell_blocked_for_enemy(c: Vector2i, avoid_lava: bool = true) -> bool:
 	var ch := char_at(c)
-	if ch in ["#", "g", "S"] or ch.is_valid_int():
+	if ch in ["#", "O", "g", "S"] or ch.is_valid_int():
 		return true
 	if avoid_lava and ch == "~":
 		return true
@@ -199,7 +202,7 @@ func is_cell_blocked_for_enemy(c: Vector2i, avoid_lava: bool = true) -> bool:
 ## Casilla a la que puede moverse un bloque. La lava SI se permite (el bloque la tapa).
 func can_block_enter(c: Vector2i, ignore_player: bool = false) -> bool:
 	var ch := char_at(c)
-	if ch in ["#", "g", "S", "P", "A"] or ch.is_valid_int():
+	if ch in ["#", "O", "g", "S", "P", "A"] or ch.is_valid_int():
 		return false
 	if block_at(c) != null or jar_at(c) != null:
 		return false
@@ -312,8 +315,8 @@ func _setup_manual_scene() -> void:
 			levers.append(child)
 			child.toggled.connect(_on_lever_toggled.bind(child))
 			var lc := pos_to_cell(child.position)
-			if lc.x >= 0 and lc.y >= 0 and lc.x < COLS and lc.y < ROWS:
-				grid[lc.y][lc.x] = "#"
+			if lc.x >= 0 and lc.y >= 0 and lc.x < COLS and lc.y < ROWS and grid[lc.y][lc.x] != "#":
+				grid[lc.y][lc.x] = "O"
 		elif child is TorchStand:
 			_requires_torch = true
 			torch_stand = child as TorchStand
@@ -323,8 +326,8 @@ func _setup_manual_scene() -> void:
 			elif solved:
 				torch_stand.set_has_torch(false)
 			var tc := pos_to_cell(child.position)
-			if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS:
-				grid[tc.y][tc.x] = "#"
+			if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS and grid[tc.y][tc.x] != "#":
+				grid[tc.y][tc.x] = "O"
 		elif child is ArrowSwitch:
 			var saved_sw: Dictionary = Game.room_states.get(room_id, {}).get("switch_states", {})
 			child.active = true if solved else bool(saved_sw.get(String(child.name), false))
@@ -366,8 +369,8 @@ func _setup_manual_scene() -> void:
 				elif saved_totems.has(String(t.name)):
 					t.set_lit(bool(saved_totems[String(t.name)]), false)
 				var tc := pos_to_cell(t.position)
-				if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS:
-					grid[tc.y][tc.x] = "#"
+				if tc.x >= 0 and tc.y >= 0 and tc.x < COLS and tc.y < ROWS and grid[tc.y][tc.x] != "#":
+					grid[tc.y][tc.x] = "O"
 		_build_totem_conduits()
 		_update_totem_visuals()
 
@@ -395,7 +398,8 @@ func _setup_manual_scene() -> void:
 					if solved:
 						plates_pressed[c] = true
 
-	# Obstaculos manuales (pilares, braseros, rocas, muros): bloquear todas sus casillas en la rejilla
+	# Obstaculos manuales (pilares, braseros, rocas, muros): marcar en rejilla como "O"
+	# (ya tienen su propio StaticBody2D; asi _build_walls no genera cajas 32x32 fantasma desfasadas)
 	var obs_node := get_node_or_null("Obstacles")
 	if obs_node == null:
 		obs_node = entities.get_node_or_null("Obstacles")
@@ -410,11 +414,12 @@ func _setup_manual_scene() -> void:
 					var c_max := pos_to_cell(center + half)
 					for cy in range(maxi(c_min.y, 0), mini(c_max.y, ROWS - 1) + 1):
 						for cx in range(maxi(c_min.x, 0), mini(c_max.x, COLS - 1) + 1):
-							grid[cy][cx] = "#"
+							if grid[cy][cx] != "#":
+								grid[cy][cx] = "O"
 				else:
 					var c := pos_to_cell(obs.position)
-					if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS:
-						grid[c.y][c.x] = "#"
+					if c.x >= 0 and c.y >= 0 and c.x < COLS and c.y < ROWS and grid[c.y][c.x] != "#":
+						grid[c.y][c.x] = "O"
 
 	# Bloques y objetos en Entities (restaura posiciones guardadas o estado resuelto)
 	var saved_state: Dictionary = Game.room_states.get(room_id, {})
@@ -1242,8 +1247,14 @@ func _on_totem_interacted(totem: RuneTotem) -> void:
 		var other := totem.get_node_or_null(np) as RuneTotem
 		if other != null and not (other in affected):
 			affected.append(other)
+	var any_lit := false
 	for t in affected:
-		t.set_lit(not t.is_lit, true)
+		var next_lit := not t.is_lit
+		t.set_lit(next_lit, true)
+		if next_lit:
+			any_lit = true
+	if any_lit:
+		Game.play_sound(LIGHT_TORCH_SOUND, false, 0.0, 0.05, 0.12)
 
 	# Pulso brillante en los canales conectados al totem pulsado
 	for c_dict in totem_conduits:
@@ -1436,7 +1447,7 @@ func _update_frost_beam(allow_solve: bool) -> void:
 			hit_bench = true
 			break
 		var ch := char_at(cur_cell)
-		if ch == "#" or ch == "g":
+		if ch == "#" or ch == "O" or ch == "g":
 			pts.append(cell_to_pos(cur_cell) - Vector2(dir) * (TILE * 0.45))
 			break
 		if condenser_by_cell.has(cur_cell):
@@ -1488,6 +1499,7 @@ func _update_frost_beam(allow_solve: bool) -> void:
 					fm.locked = true
 			if upgrade_bench != null:
 				upgrade_bench.set_unlocked(true, true)
+			Game.play_sound(FROST_BENCH_UNLOCK_SOUND, false, 0.5)
 			Game.show_message("¡Rayo de escarcha cargado (%d/%d)! La Mesa de Mejoras está lista (pulsa E)." % [charged_count, total_cond], 4.2)
 	elif hit_bench and charged_count < total_cond and allow_solve and not puzzle_done:
 		Game.show_message("¡Energía insuficiente (%d/%d)! Haz pasar el rayo por ambos Cristales Condensadores." % [charged_count, total_cond], 3.4)
@@ -1578,6 +1590,7 @@ func _spawn_boss_wave(wave_num: int) -> void:
 	var token := _boss_wave_token
 	if boss != null and is_instance_valid(boss) and not boss.dead:
 		boss.play_summon_animation()
+	Game.play_sound(BOSS_WAVE_SPAWN_SOUND, false, 1.0, 0.03, 0.3)
 	# Indices de puertas laterales: 0=NW, 1=NE, 2=SW, 3=SE
 	var specs: Array = []
 	if wave_num == 1:
