@@ -283,6 +283,7 @@ func _start_grab_move(block: Block, block_dest: Vector2i, player_dest: Vector2i)
 
 # --- Combate ---------------------------------------------------------------------------------
 func _attack() -> void:
+	Game.play_sound(preload("res://assets/audio/slash.mp3"))
 	state = State.ATTACK
 	velocity = Vector2.ZERO
 	_sword_hit.clear()
@@ -390,6 +391,7 @@ func _spawn_frost_slash_fx(world_pos: Vector2) -> void:
 
 
 func _shoot() -> void:
+	Game.play_sound(preload("res://assets/audio/bowshoot.wav"))
 	state = State.SHOOT
 	velocity = Vector2.ZERO
 	bow_cd = BOW_COOLDOWN

@@ -107,6 +107,7 @@ func _start_smash(aim_dir: Vector2) -> void:
 	if dead or not is_inside_tree():
 		attacking = false
 		return
+	Game.play_sound(preload("res://assets/audio/darttiki.wav"))
 	if player != null and is_instance_valid(player) \
 			and player.state != Player.State.DEAD and player.state != Player.State.LOCKED:
 		var hit_center := global_position + strike_dir * 18.0
@@ -189,6 +190,7 @@ func _play_state_anim(anim_state: String, oct: int, speed_sc: float, restart: bo
 
 
 func _death_animation() -> void:
+	Game.play_sound(preload("res://assets/audio/tikideath.mp3"))
 	if anim_sprite != null:
 		anim_sprite.stop()
 	var tw := create_tween()

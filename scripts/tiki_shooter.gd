@@ -208,6 +208,7 @@ func _shoot(aim_dir: Vector2) -> void:
 	dart.direction = fire_dir
 	get_parent().add_child(dart)
 	dart.global_position = global_position + fire_dir * 18.0
+	Game.play_sound(preload("res://assets/audio/darttiki.wav"))
 	cooldown = fire_cooldown + randf_range(-0.2, 0.35)
 
 	# Completa el resto de la animacion antes de retomar el movimiento
@@ -249,6 +250,7 @@ func _play_state_anim(anim_state: String, oct: int, speed_sc: float, restart: bo
 
 
 func _death_animation() -> void:
+	Game.play_sound(preload("res://assets/audio/tikideath.mp3"))
 	if anim_sprite != null:
 		anim_sprite.stop()
 	var tw := create_tween()

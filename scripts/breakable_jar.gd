@@ -51,6 +51,7 @@ func shatter() -> void:
 		return
 	broken = true
 	Game.broken_jars[jar_key] = true
+	Game.play_sound(preload("res://assets/audio/jarbreak.wav"))
 	if body_shape != null:
 		body_shape.set_deferred("disabled", true)
 	if hurt_shape != null:

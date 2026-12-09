@@ -115,6 +115,7 @@ func _collect() -> void:
 	if _collected:
 		return
 	_collected = true
+	Game.play_sound(preload("res://assets/audio/coinpickup.mp3"))
 	set_deferred("monitoring", false)
 	if sparkles != null:
 		sparkles.emitting = false

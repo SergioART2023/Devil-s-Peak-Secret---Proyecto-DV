@@ -8,6 +8,7 @@ extends Enemy
 signal phase_entered(phase: int)
 signal shield_window_ended
 
+const FIREBALL_SOUND := preload("res://assets/audio/fireball.wav")
 const BOSS_NAME := "IGNIS-KAEL, EL CORAZÓN DEL VOLCÁN"
 const PHASE_TITLES: Array[String] = [
 	"",
@@ -114,6 +115,7 @@ var _claw_telegraph := false
 var _claw_progress := 0.0
 var _base_scale := SCALE_P1
 var _shield_warn_cd := 0.0
+var _walk_sound := AudioStreamPlayer.new()
 
 @onready var anim_sprite: AnimatedSprite2D = $Sprite2D
 @onready var body_shape: CollisionShape2D = $CollisionShape2D
@@ -126,6 +128,12 @@ func _ready() -> void:
 	contact_damage = 0
 	max_hp = PHASE1_HP
 	super._ready()
+	var walk_stream: AudioStreamWAV = preload("res://assets/audio/bosswalking.wav")
+	walk_stream.loop_end = roundi(walk_stream.get_length() * walk_stream.mix_rate)
+	walk_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_walk_sound.stream = walk_stream
+	_walk_sound.volume_db = -10.0
+	add_child(_walk_sound)
 	if body_shape != null:
 		body_shape.set_deferred("disabled", true)
 	var cp_phase := clampi(Game.boss_phase_checkpoint, 1, 3)
@@ -183,6 +191,8 @@ func start_fight(initial_phase: int = 1) -> void:
 	if active_fight or dead:
 		return
 	active_fight = true
+	Game.play_music(Game.BOSS_MUSIC)
+	Game.play_sound(preload("res://assets/audio/laughterboss.mp3"))
 	phase = clampi(initial_phase, 1, 3)
 	Game.boss_phase_checkpoint = maxi(Game.boss_phase_checkpoint, phase)
 	_apply_phase_appearance(phase)
@@ -328,6 +338,17 @@ func _close_vulnerability() -> void:
 	queue_redraw()
 
 
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	var walking := phase == 3 and active_fight and not dead and not transforming \
+			and not _busy_attack and not is_zero_approx(velocity.length_squared()) \
+			and not is_zero_approx(get_position_delta().length_squared())
+	if walking and not _walk_sound.playing:
+		_walk_sound.play()
+	elif not walking and _walk_sound.playing:
+		_walk_sound.stop()
+
+
 func _ai(delta: float) -> void:
 	_anim_clock += delta
 	_shield_warn_cd = maxf(_shield_warn_cd - delta, 0.0)
@@ -382,6 +403,7 @@ func _do_phase1_ranged() -> void:
 			_play_p1_anim(&"atack1 Down_right", 1.235, Vector2(0.0, -11.0), 1.45, false, true)
 			await get_tree().create_timer(0.50, false).timeout
 			if not dead and not transforming and phase == 1 and is_inside_tree():
+				Game.play_sound(preload("res://assets/audio/rockfall.wav"))
 				_spawn_meteor_barrage(3)
 			await get_tree().create_timer(0.42, false).timeout
 			_attack_cd = base_cd + 0.65
@@ -394,6 +416,7 @@ func _do_phase1_ranged() -> void:
 					break
 				if player != null and is_instance_valid(player):
 					var dir := (player.global_position - global_position).normalized()
+					Game.play_sound(FIREBALL_SOUND)
 					_spawn_fireball(dir, 235.0)
 				await get_tree().create_timer(0.24, false).timeout
 			_attack_cd = base_cd + 0.2
@@ -527,6 +550,7 @@ func _do_phase3_leap_slam() -> void:
 		_busy_attack = false
 		return
 
+	Game.play_sound(preload("res://assets/audio/smashstomp.mp3"))
 	_spawn_burst(global_position, Color(1.0, 0.38, 0.10), 26)
 	if player != null and is_instance_valid(player) \
 			and player.state != Player.State.DEAD and player.state != Player.State.LOCKED:
@@ -676,6 +700,7 @@ func _dir_to_octant(dir: Vector2) -> int:
 
 
 func _fire_fan(count: int, total_angle: float, spd: float) -> void:
+	Game.play_sound(FIREBALL_SOUND)
 	var base_dir := (player.global_position - global_position).normalized() if player != null else Vector2.DOWN
 	for i in count:
 		var frac := (float(i) / float(maxi(count - 1, 1))) - 0.5
@@ -683,6 +708,7 @@ func _fire_fan(count: int, total_angle: float, spd: float) -> void:
 
 
 func _fire_ring(count: int, spd: float) -> void:
+	Game.play_sound(FIREBALL_SOUND)
 	var off := randf() * TAU
 	for i in count:
 		_spawn_fireball(Vector2.from_angle(off + float(i) * (TAU / float(count))), spd)
@@ -800,6 +826,8 @@ func _draw() -> void:
 
 
 func _death_animation() -> void:
+	_walk_sound.stop()
+	Game.play_music(Game.GAME_MUSIC)
 	_clear_boss_projectiles()
 	Game.boss_bar_changed.emit(false, "", "", 0, 1, 3)
 	if aura_fx != null:

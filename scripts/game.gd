@@ -19,6 +19,11 @@ const SCENE_INTRO := "res://scenes/ui/intro_cutscene.tscn"
 const SCENE_GAME := "res://scenes/game.tscn"
 const SCENE_ENDING := "res://scenes/ui/ending.tscn"
 
+const GAME_MUSIC := preload("res://assets/audio/gamemusic.wav")
+const BOSS_MUSIC := preload("res://assets/audio/bossfight.wav")
+
+var _music := AudioStreamPlayer.new()
+
 var hp: int = MAX_HP
 var lives: int = INITIAL_LIVES
 var coins: int = 0
@@ -37,6 +42,9 @@ var debug_room: String = ""          # se llena con:  godot --path . -- --room=r
 
 
 func _ready() -> void:
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_music.volume_db = -12.0
+	add_child(_music)
 	_setup_input()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--room="):
@@ -133,7 +141,32 @@ func show_message(text: String, seconds: float = 3.0) -> void:
 	message_requested.emit(text, seconds)
 
 
+func play_sound(stream: AudioStream, play_while_paused: bool = false) -> void:
+	var sound := AudioStreamPlayer.new()
+	if play_while_paused:
+		sound.process_mode = Node.PROCESS_MODE_ALWAYS
+	sound.stream = stream
+	sound.volume_db = -6.0
+	sound.finished.connect(sound.queue_free)
+	add_child(sound)
+	sound.play()
+
+
+func play_music(track: AudioStreamWAV) -> void:
+	if track == null:
+		_music.stop()
+		_music.stream = null
+		return
+	if _music.stream == track and _music.playing:
+		return
+	track.loop_end = roundi(track.get_length() * track.mix_rate)
+	track.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_music.stream = track
+	_music.play()
+
+
 func change_scene(path: String) -> void:
+	play_music(null)
 	get_tree().paused = false
 	get_tree().change_scene_to_file(path)
 

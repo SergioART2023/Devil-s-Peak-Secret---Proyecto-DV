@@ -62,6 +62,7 @@ func _separation_force() -> Vector2:
 
 
 func _death_animation() -> void:
+	Game.play_sound(preload("res://assets/audio/slimedeath.mp3"))
 	for i in COLUMNS:
 		sheet_sprite.frame = COLUMNS + i      # fila 1 de la hoja
 		await get_tree().create_timer(1.0 / DEATH_FPS).timeout

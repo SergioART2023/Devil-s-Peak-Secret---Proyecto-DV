@@ -4,6 +4,7 @@ extends Control
 
 
 func _ready() -> void:
+	Game.play_music(Game.GAME_MUSIC)
 	resized.connect(_fit_background)
 	_fit_background()
 	$Background/StartButton.grab_focus()

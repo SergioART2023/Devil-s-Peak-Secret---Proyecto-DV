@@ -69,6 +69,7 @@ func _on_upgrade_requested(upgrade_id: String) -> void:
 	if not Game.spend_coins(Game.UPGRADE_COST):
 		return
 	Game.grant_upgrade(upgrade_id)
+	Game.play_sound(preload("res://assets/audio/weapon upgrade.wav"), true)
 	var label := "Espada de Escarcha" if upgrade_id == "frost_sword" else "Arco de Escarcha"
 	hud.refresh_upgrade_menu()
 	if first_upgrade:
@@ -117,6 +118,7 @@ func _load_room(id: String, spawn: String, save_previous: bool = true) -> void:
 			player.get_parent().remove_child(player)
 		room_holder.remove_child(room)
 		room.queue_free()
+	Game.play_music(null if id == "temple" else Game.GAME_MUSIC)
 	current_room_id = id
 	current_spawn = spawn
 	var scene_path := "res://scenes/rooms/%s.tscn" % id
